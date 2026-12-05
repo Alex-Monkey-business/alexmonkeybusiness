@@ -933,17 +933,20 @@ const words = lang === 'nb'
     vec3 n = texture(A, min(t + dx, edge)).rgb + texture(A, t - dx).rgb
            + texture(A, min(t + dy, edge)).rgb + texture(A, t - dy).rgb;
     vec3 col = c + (c - n * 0.25) * sharp;
-    /* THE INK LINE, for the painting: where the distance bends sharply —
-       a ridge against the sky, one ridge in front of another — a dark line
-       ink pixels wide, the way a painter draws the edges in last. It is
-       the second difference, so a slope running away from the eye, however
-       steep, draws nothing. */
+    /* THE EDGE, for the painting: where one ridge stands in front of
+       another, the far side of the join is laid in a darker tone of its
+       own colour, ink pixels wide, the way a painter separates two planes.
+       Never black, and never against the sky: a mountain outlined on the
+       sky is a sticker. It is the second difference of the distance, so a
+       slope running away from the eye, however steep, draws nothing. */
     if (ink > 0.0) {
       vec2 ix = dx * ink, iy = dy * ink;
       float d0 = texture(A, t).a;
-      float kx = abs(texture(A, min(t + ix, edge)).a + texture(A, t - ix).a - 2.0 * d0);
-      float ky = abs(texture(A, min(t + iy, edge)).a + texture(A, t - iy).a - 2.0 * d0);
-      col = mix(col, vec3(0.045, 0.04, 0.085), smoothstep(0.009, 0.022, max(kx, ky)) * 0.9);
+      float xa = texture(A, min(t + ix, edge)).a, xb = texture(A, t - ix).a;
+      float ya = texture(A, min(t + iy, edge)).a, yb = texture(A, t - iy).a;
+      float k = max(abs(xa + xb - 2.0 * d0), abs(ya + yb - 2.0 * d0));
+      float land = step(max(max(max(xa, xb), max(ya, yb)), d0), 0.985);
+      col = mix(col, col * vec3(0.5, 0.5, 0.62), smoothstep(0.009, 0.022, k) * land * 0.75);
     }
     float l = dot(col, vec3(0.299, 0.587, 0.114));
     vec2 g0 = floor(gl_FragCoord.xy / max(1.0, res.x / 1800.0));
@@ -1170,7 +1173,7 @@ const words = lang === 'nb'
     const PAINT = num('paint', Number(root.dataset.paint ?? 0));
     const ILLO = PAINT > 0;
     /* The ink line's width, in CSS pixels. */
-    const INK = num('ink', 1.1);
+    const INK = num('ink', 0.9);
     const K_SKY = ILLO ? num('sky', 7) : 1, K_AMB = ILLO ? num('amb', 3.5) : 1, K_SUN = ILLO ? num('sunk', 0.7) : 1;
     const SHARP = num('sharp', ILLO ? 0 : 0.55), EXPO = num('expo', 1.3), SAT = num('sat', ILLO ? 1.7 : 0.3), GRAIN = num('grain', ILLO ? 0 : 0.024), VIG = num('vig', ILLO ? 0 : 0.55);
 
