@@ -994,7 +994,14 @@ const words = lang === 'nb'
         /* The last red sun is pulled a third of the way to grey first:
            flat and saturated, it would be a traffic cone. */
         vec3 warm = mix(sunCol, vec3(dot(sunCol, vec3(0.3, 0.5, 0.2))), 0.35) * vec3(1.06, 0.93, 0.74);
-        vec3 shade = ambCol * aoB * mix(0.85, 0.4, (1.0 - sn));
+        /* The shade has form too: slopes open to the sky are a tone lighter
+           than the walls. And when the sun is low the picture is not paler
+           but harder: the shade goes deep and violet, the last light hot. */
+        float low = (1.0 - smoothstep(0.05, 0.3, sunDir.z)) * smoothstep(-0.07, 0.02, sunDir.z);
+        float open = step(0.6, nb.z + br * 0.12);
+        vec3 shade = ambCol * aoB * mix(0.85, 0.4, (1.0 - sn)) * mix(0.64, 1.0, open);
+        shade = mix(shade, shade * vec3(0.6, 0.54, 0.9), low);
+        warm *= vec3(1.0 + 0.9 * low, 1.0 + 0.55 * low, 1.0 + 0.25 * low);
         col = a2 * (warm * band + shade);
         if (fillCol.b > 0.0) {
           float mb = step(0.25, max(dot(nb, moonDir), 0.0) + br * 0.16);
@@ -1332,7 +1339,7 @@ const words = lang === 'nb'
     const INK = num('ink', 0.9);
     /* How long the painting takes to be laid in when the page opens. */
     const REVEAL_MS = num('reveal', 2800);
-    const K_SKY = ILLO ? num('sky', 7) : 1, K_AMB = ILLO ? num('amb', 3.5) : 1, K_SUN = ILLO ? num('sunk', 0.7) : 1;
+    const K_SKY = ILLO ? num('sky', 7) : 1, K_AMB = ILLO ? num('amb', 3.5) : 1, K_SUN = ILLO ? num('sunk', 0.85) : 1;
     const SHARP = num('sharp', ILLO ? 0 : 0.55), EXPO = num('expo', 1.3), SAT = num('sat', ILLO ? 1.7 : 0.3), GRAIN = num('grain', ILLO ? 0 : 0.024), VIG = num('vig', ILLO ? 0 : 0.55);
 
     /* ---- Time ------------------------------------------------------------ */
@@ -1716,8 +1723,10 @@ const words = lang === 'nb'
       gl.uniform1f(u.fov, fovDeg * rad);
       gl.uniform3fv(u.sunDir, sun.dir);
       gl.uniform3fv(u.sunCol, L.sun.map((x) => x * K_SUN));
-      gl.uniform3fv(u.zenCol, L.zen.map((x) => x * K_SKY));
-      gl.uniform3fv(u.horCol, L.hor.map((x) => x * K_SKY));
+      /* The painting's evening sky is deeper, not paler. */
+      const eve = ILLO ? 1 - 0.3 * (1 - ss(3, 17, sun.alt / rad)) * ss(-4, 1, sun.alt / rad) : 1;
+      gl.uniform3fv(u.zenCol, L.zen.map((x) => x * K_SKY * eve));
+      gl.uniform3fv(u.horCol, L.hor.map((x) => x * K_SKY * eve));
       gl.uniform3fv(u.ambCol, L.amb.map((x) => x * K_AMB));
       gl.uniform3fv(u.moonDir, moon.dir);
       gl.uniform3fv(u.moonCol, ML.moon);
