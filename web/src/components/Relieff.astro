@@ -19,14 +19,16 @@
 import routes from '../data/routes.json';
 import { swisstopoCredit as credit, copernicusCredit as cop } from '../data/photoCredit';
 
-interface Props { lang?: 'nb' | 'en' }
-const { lang = 'nb' } = Astro.props;
+/* `facet`: the width in metres of the low-poly mesh the mountain is cut
+   into; 0 leaves it as the print. See THE FACETS in the shader. */
+interface Props { lang?: 'nb' | 'en'; facet?: number }
+const { lang = 'nb', facet = 0 } = Astro.props;
 const words = lang === 'nb'
   ? { dawn: 'gry', morning: 'morgen', day: 'dag', evening: 'kveld', dusk: 'skumring', night: 'natt', next: 'Neste lys' }
   : { dawn: 'dawn', morning: 'morning', day: 'day', evening: 'evening', dusk: 'dusk', night: 'night', next: 'Next light' };
 ---
 
-<div class="relieff" data-words={JSON.stringify(words)} data-src="/hero/matterhorn-dem.webp" data-detail="/hero/matterhorn-detail.webp" data-ortho="/hero/matterhorn-ortho.webp" data-far="/hero/matterhorn-far.webp" data-routes={JSON.stringify(routes)}>
+<div class="relieff" data-facet={facet} data-words={JSON.stringify(words)} data-src="/hero/matterhorn-dem.webp" data-detail="/hero/matterhorn-detail.webp" data-ortho="/hero/matterhorn-ortho.webp" data-far="/hero/matterhorn-far.webp" data-routes={JSON.stringify(routes)}>
   <canvas class="rl-gl" aria-hidden="true"></canvas>
   <svg class="rl-route" aria-hidden="true">
     <path class="rl-trail" />
@@ -474,6 +476,7 @@ const words = lang === 'nb'
   uniform vec2 jit;
   uniform float expo, sat, contour, relief, grain, vig;
   uniform float ROCK, SNOW, DRIFT, WINTER;
+  uniform float FACET;
 
   const float PX = ${(8000 / N).toFixed(6)};
   const vec2 ORIGIN = vec2(4048.0, 4326.0);
@@ -504,7 +507,7 @@ const words = lang === 'nb'
   }
 
   /* The 2 m residual on top, faded out over the last 80 m of its box. */
-  float hgt(vec2 w) {
+  float hgt0(vec2 w) {
     float h = base(w);
     vec2 t = vec2(w.x + DORG.x, DORG.y - w.y);
     float edge = min(min(t.x, t.y), min(3100.0 - t.x, 3100.0 - t.y));
@@ -513,13 +516,49 @@ const words = lang === 'nb'
     return h + r * smoothstep(0.0, 80.0, edge);
   }
 
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+  /* THE FACETS. With FACET on, the ground is not the data but a mesh cut
+     from it: a grid FACET metres wide with every corner pushed off its
+     place, each square split along one diagonal or the other, heights read
+     only at the corners. Everything that asks for a height gets the flat
+     triangle, so the skyline, the shadows and the light all agree on it. */
+  vec2 fvert(vec2 c) { return (c + (vec2(hash(c), hash(c + 7.3)) - 0.5) * 0.56) * FACET; }
+  float cr2(vec2 a, vec2 b) { return a.x * b.y - a.y * b.x; }
+  bool inTri(vec2 p, vec2 a, vec2 b, vec2 c) {
+    float d1 = cr2(b - a, p - a), d2 = cr2(c - b, p - b), d3 = cr2(a - c, p - c);
+    return (d1 >= 0.0 && d2 >= 0.0 && d3 >= 0.0) || (d1 <= 0.0 && d2 <= 0.0 && d3 <= 0.0);
+  }
+  void tri(vec2 w, out vec2 a, out vec2 b, out vec2 c) {
+    vec2 g = w / FACET, i = floor(g), f = g - i;
+    vec2 s = vec2(f.x < 0.5 ? -1.0 : 1.0, f.y < 0.5 ? -1.0 : 1.0);
+    for (int k = 0; k < 4; k++) {
+      vec2 j = i + s * vec2(float(k & 1), float(k >> 1));
+      vec2 v00 = fvert(j), v10 = fvert(j + vec2(1.0, 0.0)), v01 = fvert(j + vec2(0.0, 1.0)), v11 = fvert(j + vec2(1.0, 1.0));
+      if (hash(j + 1.7) > 0.5) {
+        a = v00; b = v10; c = v11; if (inTri(w, a, b, c)) return;
+        b = v11; c = v01; if (inTri(w, a, b, c)) return;
+      } else {
+        a = v10; b = v11; c = v01; if (inTri(w, a, b, c)) return;
+        b = v01; c = v00; if (inTri(w, a, b, c)) return;
+      }
+    }
+  }
+  float hgt(vec2 w) {
+    if (FACET <= 0.0) return hgt0(w);
+    vec2 a, b, c; tri(w, a, b, c);
+    float den = cr2(b - a, c - a);
+    float u = cr2(w - a, c - a) / den, v = cr2(b - a, w - a) / den;
+    float ha = hgt0(a);
+    return ha + u * (hgt0(b) - ha) + v * (hgt0(c) - ha);
+  }
+
   vec3 nrm(vec2 w, float e) {
     return normalize(vec3(hgt(w - vec2(e, 0.0)) - hgt(w + vec2(e, 0.0)),
                           hgt(w - vec2(0.0, e)) - hgt(w + vec2(0.0, e)),
                           2.0 * e));
   }
 
-  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float vnoise(vec2 p) {
     vec2 i = floor(p), f = fract(p);
     vec2 u = f * f * (3.0 - 2.0 * f);
@@ -734,6 +773,43 @@ const words = lang === 'nb'
     float onMap = 0.0;
     if (!hit) {
       col = sky + discs(rd, pix, q);
+    } else if (FACET > 0.0) {
+      /* One colour for each triangle: everything is worked out at its
+         middle, with its own flat normal, so no gradient crosses it and
+         its edges are the only lines in the picture. */
+      vec3 ph = ro + rd * t;
+      vec2 a, b, c; tri(ph.xy, a, b, c);
+      vec3 A = vec3(a, hgt0(a)), B = vec3(b, hgt0(b)), C = vec3(c, hgt0(c));
+      vec3 n = normalize(cross(B - A, C - A));
+      if (n.z < 0.0) n = -n;
+      vec3 p = (A + B + C) / 3.0;
+      float tc = length(p - ro);
+      float id = hash(floor(p.xy * 0.37));
+      hz = ph.z;
+      float snow = step(0.6 - 0.1 * WINTER + (id - 0.5) * 0.12, n.z) * step(2500.0 + (id - 0.5) * 260.0, p.z);
+      vec3 rock = mix(vec3(0.115, 0.094, 0.082), vec3(0.075, 0.074, 0.082), smoothstep(0.35, 0.8, n.z));
+      rock = mix(vec3(0.07, 0.085, 0.06), rock, step(2350.0 + (id - 0.5) * 300.0, p.z));
+      vec3 alb = mix(rock * ROCK, vec3(0.86, 0.89, 0.93) * SNOW, snow) * (0.9 + 0.2 * id);
+      float dif = max(dot(n, sunDir), 0.0);
+      float sh = dif > 0.0 ? step(0.5, shadow(p + n * (FACET * 0.06 + 2.0), sunDir, FACET * 0.25)) : 0.0;
+      float ao = occl(p.xy, p.z, true);
+      vec3 amb = ambCol * (0.55 + 0.45 * n.z) * ao + sunCol * 0.035 * (1.0 - n.z) * ao;
+      col = alb * (sunCol * dif * sh + amb);
+      if (fillCol.b > 0.0) {
+        float md = max(dot(n, moonDir), 0.0);
+        float fd = max(dot(n, normalize(vec3(0.85, 0.25, 0.62))) * 0.7 + 0.3, 0.0);
+        col += alb * (moonCol * md + fillCol * fd * ao);
+      }
+      vec3 rc = normalize(p - ro);
+      float dens = exp(-(0.5 * (min(ro.z, 6000.0) + p.z) - 1600.0) / 2600.0);
+      float fog = 1.0 - exp(-tc * dens / 22000.0);
+      vec3 air = horCol * 1.1 + sunCol * 0.02 * pow(max(dot(rc, sunDir), 0.0), 4.0);
+      col = mix(col, air, fog);
+      vec2 w = abs(p.xy) / 20000.0;
+      float down = smoothstep(-0.2, -0.5, rd.z);
+      float rim = mix(smoothstep(0.7, 0.98, max(w.x, w.y)), smoothstep(0.45, 0.9, length(w)), down);
+      col = mix(mix(air, sky, down), col, 1.0 - rim);
+      onMap = 1.0 - rim;
     } else {
       vec3 p = ro + rd * t;
       hz = p.z;
@@ -852,7 +928,7 @@ const words = lang === 'nb'
     col = aces(col * 2.2 * expo);
     float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col = mix(vec3(lum), col, sat);
-    col *= mix(vec3(0.9, 0.95, 1.04), vec3(1.04, 1.0, 0.94), smoothstep(0.02, 0.5, lum));
+    if (FACET <= 0.0) col *= mix(vec3(0.9, 0.95, 1.04), vec3(1.04, 1.0, 0.94), smoothstep(0.02, 0.5, lum));
     col = pow(max(col, 0.0), vec3(1.0 / 2.2));
     col = mix(col, col * col * (3.0 - 2.0 * col), 0.22);
     col = col * 0.965 + 0.012;
@@ -1113,13 +1189,18 @@ const words = lang === 'nb'
       return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t + 3];
     };
     const v = {
-      expo: U('expo'), ROCK: U('ROCK'), DRIFT: U('DRIFT'), WINTER: U('WINTER'), SNOW: U('SNOW'), sat: U('sat'), contour: U('contour'), relief: U('relief'), grain: U('grain'), vig: U('vig'),
+      FACET: U('FACET'), expo: U('expo'), ROCK: U('ROCK'), DRIFT: U('DRIFT'), WINTER: U('WINTER'), SNOW: U('SNOW'), sat: U('sat'), contour: U('contour'), relief: U('relief'), grain: U('grain'), vig: U('vig'),
     };
     const qs = new URLSearchParams(location.search);
     const num = (k: string, d: number) => (qs.has(k) ? Number(qs.get(k)) : d);
     /* The print's settings. `?sat=` and friends are for looking, not for
        shipping. */
-    const SHARP = num('sharp', 0.55), EXPO = num('expo', 1.3), SAT = num('sat', 0.3), GRAIN = num('grain', 0.024), VIG = num('vig', 0.55);
+    const FACET = num('facet', Number(root.dataset.facet ?? 0));
+    /* The facets are an illustration, not an exposure: the sky is let up
+       into a colour, the shade is filled from it, and the sun is held back
+       so lit snow keeps its planes apart. */
+    const K_SKY = FACET ? num('sky', 7) : 1, K_AMB = FACET ? num('amb', 3.5) : 1, K_SUN = FACET ? num('sunk', 0.7) : 1;
+    const SHARP = num('sharp', FACET ? 0 : 0.55), EXPO = num('expo', 1.3), SAT = num('sat', FACET ? 1.7 : 0.3), GRAIN = num('grain', FACET ? 0 : 0.024), VIG = num('vig', FACET ? 0 : 0.55);
 
     /* ---- Time ------------------------------------------------------------ */
     /* The page opens on one light and stays there: no day racing past. The
@@ -1454,10 +1535,10 @@ const words = lang === 'nb'
       gl.uniform3fv(u.up, upv);
       gl.uniform1f(u.fov, fovDeg * rad);
       gl.uniform3fv(u.sunDir, sun.dir);
-      gl.uniform3fv(u.sunCol, L.sun);
-      gl.uniform3fv(u.zenCol, L.zen);
-      gl.uniform3fv(u.horCol, L.hor);
-      gl.uniform3fv(u.ambCol, L.amb);
+      gl.uniform3fv(u.sunCol, L.sun.map((x) => x * K_SUN));
+      gl.uniform3fv(u.zenCol, L.zen.map((x) => x * K_SKY));
+      gl.uniform3fv(u.horCol, L.hor.map((x) => x * K_SKY));
+      gl.uniform3fv(u.ambCol, L.amb.map((x) => x * K_AMB));
       gl.uniform3fv(u.moonDir, moon.dir);
       gl.uniform3fv(u.moonCol, ML.moon);
       gl.uniform3fv(u.fillCol, ML.fill);
@@ -1479,6 +1560,7 @@ const words = lang === 'nb'
       gl.uniform1f(v.SNOW, num('snow', 0.85));
       gl.uniform1f(v.DRIFT, num('drift', 0));
       gl.uniform1f(v.WINTER, num('winter', 0));
+      gl.uniform1f(v.FACET, FACET);
 
       const refine = wantHi && acc > 0;
       if (!(refine && acc >= ACC)) {
