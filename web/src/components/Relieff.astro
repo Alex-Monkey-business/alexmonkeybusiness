@@ -283,14 +283,20 @@ const words = lang === 'nb'
   .relieff { touch-action: pan-y; }
 
   /* THE PAINTING'S OWN CONTROLS. Glass over a painting is two worlds: the
-     translucent pills belong to the print. Here a control is a flat, solid
-     label in the shade's ink with the lit snow's cream for type — a caption
-     on a picture, not a sticker on it. No blur, no glow, no shadow; on
-     hover it turns to the lit rock's ochre. */
+     translucent pills belong to the print. Here a control is a trail sign:
+     a flat slab in the shade's ink, cut on the slant of the Hoernli ridge,
+     with the lit snow's cream for type. It stands in the painting's sun
+     (see THE LIGHT, TOLD TO THE PAGE): its hard shadow falls away from it,
+     and what answers to the hand takes the light's own colour. Under the
+     hand the sign lifts and its shadow runs out. Signs are painted in
+     after the mountain, in one stroke. */
   .relieff.paint {
     --paper: #f1e8d8;
     --ink: #16132b;
-    --ochre: #dca55c;
+    --ochre: var(--lys-accent, #f2876b);
+    --shade: rgba(30, 20, 84, 0.6);
+    --sx: calc(var(--lys-x, -4) * 1px);
+    --sy: calc(var(--lys-y, 5) * 1px);
     --poster: 'Archivo Variable', 'Figtree', system-ui, sans-serif;
   }
   .relieff.paint .rl-mk {
@@ -301,27 +307,74 @@ const words = lang === 'nb'
     color: var(--paper);
   }
   .relieff.paint .rl-mk.on { opacity: 1; }
-  .relieff.paint .rl-mk-dot { width: 6px; height: 6px; border-radius: 0; background: var(--paper); }
+  .relieff.paint .rl-mk-dot { width: 7px; height: 7px; border-radius: 0; background: var(--paper); rotate: 45deg; }
   .relieff.paint .rl-mk-dot::after { display: none; }
-  .relieff.paint .rl-mk-lead { height: 2px; background: var(--paper); }
-  .relieff.paint .rl-mk[data-side='up'] .rl-mk-lead { width: 2px; height: 26px; }
-  .relieff.paint .rl-mk-label {
-    padding: 9px 13px;
+  .relieff.paint .rl-mk-lead { height: 2px; background: var(--paper); margin-right: 5px; }
+  .relieff.paint .rl-mk[data-side='left'] .rl-mk-lead { margin: 0 0 0 5px; }
+  .relieff.paint .rl-mk[data-side='up'] .rl-mk-lead { width: 2px; height: 26px; margin: 0; }
+  .relieff.paint .rl-mk-label { position: relative; }
+  .relieff.paint .rl-mk-label,
+  .relieff.paint .rl-ctl {
+    isolation: isolate;
     border-radius: 0;
-    background: var(--ink);
+    background: none;
     box-shadow: none;
-    transition: background-color 140ms linear, color 140ms linear;
+    transition: translate 220ms cubic-bezier(0.2, 0.9, 0.3, 1.4), color 140ms linear;
   }
-  .relieff.paint .rl-mk-go { color: inherit; }
+  .relieff.paint .rl-mk-label::before,
+  .relieff.paint .rl-ctl::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--ink);
+    transform: skewX(-13deg);
+    box-shadow: var(--sx) var(--sy) 0 var(--shade);
+    transition: box-shadow 220ms cubic-bezier(0.2, 0.9, 0.3, 1.4), background-color 140ms linear, clip-path 520ms cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+  .relieff.paint .rl-mk-label { padding: 10px 18px 10px 20px; }
+  .relieff.paint .rl-mk-go { color: var(--ochre); transition: transform 220ms cubic-bezier(0.2, 0.9, 0.3, 1.4), color 140ms linear; }
   .relieff.paint .rl-mk:hover .rl-mk-label,
-  .relieff.paint .rl-mk:focus-visible .rl-mk-label { background: var(--ochre); color: var(--ink); text-decoration: none; }
-  /* Where, how high and which light: one label of two rows. */
-  .relieff.paint .rl-ctl { gap: 0; align-items: stretch; }
+  .relieff.paint .rl-mk:focus-visible .rl-mk-label,
+  .relieff.paint .rl-ctl:has(.rl-light:hover),
+  .relieff.paint .rl-ctl:has(.rl-light:focus-visible) {
+    translate: calc(var(--sx) * -0.45) calc(var(--sy) * -0.45);
+    text-decoration: none;
+  }
+  .relieff.paint .rl-mk:hover .rl-mk-label { color: var(--ink); }
+  .relieff.paint .rl-mk:focus-visible .rl-mk-label { color: var(--ink); }
+  .relieff.paint .rl-mk:hover .rl-mk-go, .relieff.paint .rl-mk:focus-visible .rl-mk-go { color: var(--ink); transform: translateX(5px); }
+  .relieff.paint .rl-mk:hover .rl-mk-label::before,
+  .relieff.paint .rl-mk:focus-visible .rl-mk-label::before { background: var(--ochre); }
+  .relieff.paint .rl-mk:hover .rl-mk-label::before,
+  .relieff.paint .rl-mk:focus-visible .rl-mk-label::before,
+  .relieff.paint .rl-ctl:has(.rl-light:hover)::before,
+  .relieff.paint .rl-ctl:has(.rl-light:focus-visible)::before {
+    box-shadow: calc(var(--sx) * 1.9) calc(var(--sy) * 1.9) 0 var(--shade);
+  }
+  .relieff.paint .rl-mk:active .rl-mk-label,
+  .relieff.paint .rl-ctl:has(.rl-light:active) { translate: calc(var(--sx) * 0.5) calc(var(--sy) * 0.5); transition-duration: 60ms; }
+  .relieff.paint .rl-mk:active .rl-mk-label::before,
+  .relieff.paint .rl-ctl:has(.rl-light:active)::before { box-shadow: 0 0 0 var(--shade); transition-duration: 60ms; }
+  /* Painted in: the slab in one stroke from the left, then its words. */
+  .relieff.paint .rl-mk:not(.on) .rl-mk-label::before { clip-path: inset(-30px 110% -30px -30px); }
+  .relieff.paint .rl-mk.on .rl-mk-label::before { clip-path: inset(-30px); }
+  .relieff.paint .rl-mk-label { color: transparent; }
+  .relieff.paint .rl-mk.on .rl-mk-label { color: var(--paper); transition: translate 220ms cubic-bezier(0.2, 0.9, 0.3, 1.4), color 240ms linear 380ms; }
+  .relieff.paint .rl-mk.on:hover .rl-mk-label, .relieff.paint .rl-mk.on:focus-visible .rl-mk-label { color: var(--ink); transition-delay: 0ms; transition-duration: 220ms, 140ms; }
+  .relieff.paint .rl-mk:not(.on) .rl-mk-go { opacity: 0; }
+  .relieff.paint .rl-mk-go { transition: transform 220ms cubic-bezier(0.2, 0.9, 0.3, 1.4), color 140ms linear, opacity 240ms linear 380ms; }
+  .relieff.paint .rl-ctl::before { clip-path: inset(-30px 110% -30px -30px); }
+  .relieff.paint.ready .rl-ctl::before { clip-path: inset(-30px); transition-delay: 0ms, 0ms, 2300ms; }
+  .relieff.paint .rl-ctl > * { opacity: 0; transition: opacity 300ms linear; }
+  .relieff.paint.ready .rl-ctl > * { opacity: 1; transition-delay: 2700ms; }
+  /* Where, how high and which light: one sign of two rows. */
+  .relieff.paint .rl-ctl { gap: 0; align-items: stretch; opacity: 1; padding: 0 8px; }
   .relieff.paint .rl-where,
   .relieff.paint .rl-light,
   .relieff.paint .rl-credit {
     border-radius: 0;
-    background: var(--ink);
+    background: none;
     color: var(--paper);
     box-shadow: none;
     font-family: var(--poster);
@@ -330,7 +383,7 @@ const words = lang === 'nb'
   .relieff.paint .rl-where {
     justify-content: space-between;
     margin: 0;
-    padding: 11px 14px 0;
+    padding: 11px 12px 0 18px;
     font-size: 12px;
     font-weight: 500;
     color: color-mix(in srgb, var(--paper) 62%, var(--ink));
@@ -340,21 +393,22 @@ const words = lang === 'nb'
   .relieff.paint .rl-light {
     justify-content: space-between;
     height: auto;
-    padding: 6px 14px 11px;
+    padding: 6px 18px 11px 12px;
     font-size: 14px;
     font-weight: 600;
     transition: color 140ms linear;
   }
   .relieff.paint .rl-light:hover, .relieff.paint .rl-light:focus-visible { box-shadow: none; }
-  .relieff.paint .rl-light:hover .rl-light-w, .relieff.paint .rl-light:focus-visible .rl-light-w { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+  .relieff.paint .rl-light:hover .rl-light-w, .relieff.paint .rl-light:focus-visible .rl-light-w { color: var(--ochre); }
   .relieff.paint .rl-light:active { transform: none; }
   .relieff.paint .rl-light-dot { display: none; }
-  .relieff.paint .rl-light-w { min-width: 0; }
+  .relieff.paint .rl-light-w { min-width: 0; transition: color 140ms linear; }
   .relieff.paint .rl-time { color: inherit; font-weight: 500; }
-  .relieff.paint .rl-credit { margin-bottom: 10px; font-size: 11px; font-weight: 500; color: color-mix(in srgb, var(--paper) 70%, var(--ink)); }
-  .relieff.paint .rl-credit a:hover, .relieff.paint .rl-credit a:focus-visible { color: var(--paper); }
+  .relieff.paint .rl-credit { margin: 0; padding: 10px 14px 0 20px; font-size: 11px; font-weight: 500; color: color-mix(in srgb, var(--paper) 70%, var(--ink)); }
+  .relieff.paint .rl-credit a:hover, .relieff.paint .rl-credit a:focus-visible { color: var(--ochre); }
   :global(html.rl-drag), :global(html.rl-drag *) { cursor: ew-resize !important; }
   @media (prefers-reduced-motion: reduce) {
+    .relieff.paint .rl-mk-label, .relieff.paint .rl-mk-label::before, .relieff.paint .rl-ctl, .relieff.paint .rl-ctl::before, .relieff.paint .rl-ctl > *, .relieff.paint .rl-mk-go { transition: none !important; }
     .rl-mk-dot::after { animation: none !important; }
   }
 </style>
@@ -1531,6 +1585,39 @@ const words = lang === 'nb'
 
     const top = pointOn('hornligrat', 1);
     const t0 = performance.now();
+    /* THE LIGHT, TOLD TO THE PAGE. What lies over the painting is lit by the
+       same sun: the labels' hard shadows fall away from it and grow as it
+       sinks, and the one accent is the light's own colour: coral when the
+       sun is low, ice at midday, moon-pale at night. As custom properties
+       on the root, and as an event for the portrait's shader. */
+    let toldKey = '';
+    const tellLight = (sun: { dir: number[]; alt: number }, moon: { dir: number[]; alt: number }, rgt: number[], upv: number[]) => {
+      const altDeg = sun.alt / rad;
+      const d = altDeg > -1 || moon.alt <= 0 ? sun.dir : moon.dir;
+      let x = d[0] * rgt[0] + d[1] * rgt[1] + d[2] * rgt[2];
+      let y = Math.max(0.35, Math.abs(d[0] * upv[0] + d[1] * upv[1] + d[2] * upv[2]));
+      const l = Math.hypot(x, y) || 1;
+      x /= l; y /= l;
+      const len = 5 + 6 * (1 - ss(2, 40, Math.abs(altDeg)));
+      const acc = ramp([
+        [-9, [0.74, 0.79, 0.97]],
+        [-2, [1.0, 0.45, 0.43]],
+        [6, [1.0, 0.53, 0.38]],
+        [13, [1.0, 0.66, 0.5]],
+        [22, [0.56, 0.87, 0.93]],
+      ], altDeg);
+      const lit = 0.25 + 0.38 * ss(-6, 14, altDeg);
+      const key = [x, y, len, lit, ...acc].map((v) => v.toFixed(2)).join();
+      if (key === toldKey) return;
+      toldKey = key;
+      const st = document.documentElement.style;
+      st.setProperty('--lys-x', (-x * len).toFixed(2));
+      st.setProperty('--lys-y', (y * len).toFixed(2));
+      st.setProperty('--lys-accent', `rgb(${acc.map((v) => Math.round(v * 255)).join(' ')})`);
+      const detail = { x, lit, acc };
+      (window as unknown as { lysLight?: typeof detail }).lysLight = detail;
+      document.dispatchEvent(new CustomEvent('lys:light', { detail }));
+    };
     let raf = 0, slowWin: number[] = [], lastChange = 0, ceil = Math.min(hiScale, 1.5), lastFrame = 0, firstAt = 0, grainSeed = 0;
     let autoT = 0, autoDone = false, autoOpen = false;
     const PL = new Map<string, WebGLUniformLocation | null>();
@@ -1588,6 +1675,7 @@ const words = lang === 'nb'
       const L = lightFor(sun.alt / rad);
       const moon = moonAt(date);
       const ML = moonFor(sun.alt / rad, moon);
+      if (PAINT > 0) tellLight(sun, moon, rgt, upv);
       gl.useProgram(prog);
       gl.uniform1f(u.orthoN, orthoSize);
       gl.uniform2f(u.res, rw, rh);

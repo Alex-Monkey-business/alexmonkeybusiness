@@ -293,24 +293,57 @@ const portrait = paint ? '/assets/about/alex-tegning.webp' : '/assets/about/alex
      snow's cream for type and the lit rock's ochre for what answers to the
      hand. No paper-white surface anywhere. The portrait is a drawing in the
      same warm light; its black sweater runs out into the sheet. */
-  .pr.paint { --paper: #f1e8d8; --ink: #16132b; --ochre: #dca55c; --poster: 'Archivo Variable', 'Figtree', system-ui, sans-serif; }
+  .pr.paint { --paper: #f1e8d8; --ink: #16132b; --ochre: var(--lys-accent, #f2876b); --shade: rgba(30, 20, 84, 0.6); --poster: 'Archivo Variable', 'Figtree', system-ui, sans-serif; }
   .pr.paint .pr-cue { width: 2px; background: var(--paper); }
   .pr.paint .veil { background: rgba(22, 19, 43, 0.28); }
   /* One margin, --pad, for everything with words in it. The portrait is
      not in it: it is the sheet's head, the full width, wider than the sheet
      so the shoulders leave by both sides, and it sinks into the ink at the
      bottom, where the name stands over it. */
+  /* The sheet is a slab like the signs, only larger: its top is cut on the
+     ridge's slant, and it throws the same sun's hard shadow. It does not
+     slide up: it is painted across in one stroke, a band of the light's
+     colour leading the ink, and its contents arrive after. */
   .pr.paint .sheet {
     --pad: 32px;
+    --cut: 30px;
     padding: 0 0 calc(var(--pad) - 12px);
     border: 0;
     border-radius: 0;
-    background: var(--ink);
+    background: none;
     box-shadow: none;
     color: var(--paper);
     font-family: var(--poster);
     overflow-x: hidden;
+    translate: 0 0;
+    opacity: 1;
+    transition: none;
+    filter: drop-shadow(calc(var(--lys-x, -4) * 2.2px) calc(var(--lys-y, 5) * 2.2px) 0 var(--shade));
   }
+  .pr.paint .sheet::before,
+  .pr.paint .sheet::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--ink);
+    clip-path: polygon(0 var(--cut), 0 0, -30% 100%, -30% 100%);
+    transition: clip-path 520ms cubic-bezier(0.5, 0, 0.2, 1) 90ms;
+  }
+  .pr.paint .sheet::after { z-index: -2; background: var(--ochre); transition: clip-path 520ms cubic-bezier(0.3, 0, 0.1, 1); }
+  .pr.paint .sheet.open::before,
+  .pr.paint .sheet.open::after { clip-path: polygon(0 var(--cut), 100% 0, 100% 100%, 0 100%); }
+  .pr.paint .sheet.open::after { transition-delay: 0ms; }
+  .pr.paint .sheet:not(.open)::before { transition-delay: 0ms; transition-duration: 380ms; }
+  .pr.paint .sheet:not(.open)::after { transition-delay: 60ms; transition-duration: 380ms; }
+  .pr.paint .sheet > * { opacity: 0; transition: opacity 160ms linear, translate 520ms cubic-bezier(0.16, 1, 0.3, 1); }
+  .pr.paint .sheet.open > * { opacity: 1; transition-delay: 380ms; }
+  .pr.paint .sheet > .who-img { transition-delay: 0ms; }
+  .pr.paint .sheet.open > .who-img { transition: opacity 700ms linear 360ms; }
+  .pr.paint .sheet > .sheet-name { translate: -18px 0; }
+  .pr.paint .sheet.open > .sheet-name { translate: 0 0; }
+  :global(html:not(.js)) .pr.paint .sheet::before { clip-path: none; }
+  :global(html:not(.js)) .pr.paint .sheet > * { opacity: 1; }
   .pr.paint .sheet-x { top: 12px; right: 12px; z-index: 2; border-radius: 0; }
   .pr.paint .sheet-x span,
   .pr.paint .sheet-x span::after { height: 2px; background: var(--paper); }
@@ -356,6 +389,16 @@ const portrait = paint ? '/assets/about/alex-tegning.webp' : '/assets/about/alex
   .pr.paint .channels { margin: 26px var(--pad) 0; }
   .pr.paint .channels li + li { border-top: 1px solid color-mix(in srgb, var(--paper) 14%, transparent); }
   .pr.paint .channels a { grid-template-columns: 6.4em minmax(0, 1fr) auto; gap: 16px; padding: 14px 0; font-size: 15px; font-weight: 500; letter-spacing: 0; color: var(--paper); }
+  /* The rows come in one after the other; under the hand a row leans the
+     way the signs are cut and its arrow runs ahead. */
+  .pr.paint .channels li { opacity: 0; translate: -14px 0; transition: opacity 200ms linear, translate 520ms cubic-bezier(0.16, 1, 0.3, 1); }
+  .pr.paint .sheet.open .channels li { opacity: 1; translate: 0 0; transition-delay: calc(430ms + var(--i, 0) * 70ms); }
+  .pr.paint .channels li:nth-child(2) { --i: 1; }
+  .pr.paint .channels li:nth-child(3) { --i: 2; }
+  .pr.paint .channels li:nth-child(4) { --i: 3; }
+  .pr.paint .ch-v, .pr.paint .ch-go { display: inline-block; transition: translate 240ms cubic-bezier(0.2, 0.9, 0.3, 1.4), color 140ms linear; }
+  .pr.paint .channels a:hover .ch-v, .pr.paint .channels a:focus-visible .ch-v { translate: 6px 0; }
+  .pr.paint .channels a:hover .ch-go, .pr.paint .channels a:focus-visible .ch-go { translate: 6px 0; }
   .pr.paint .ch-k { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; color: color-mix(in srgb, var(--paper) 55%, var(--ink)); }
   .pr.paint .ch-go { color: var(--ochre); font-weight: 800; }
   .pr.paint .channels a:hover .ch-v,
@@ -368,6 +411,7 @@ const portrait = paint ? '/assets/about/alex-tegning.webp' : '/assets/about/alex
 
   @media (prefers-reduced-motion: reduce) {
     .sheet, .veil { transition: none; }
+    .pr.paint .sheet::before, .pr.paint .sheet::after, .pr.paint .sheet > *, .pr.paint .channels li { transition: none !important; }
     .rz-px, .rz-scan { display: none; }
   }
 </style>
@@ -558,7 +602,7 @@ const portrait = paint ? '/assets/about/alex-tegning.webp' : '/assets/about/alex
       const pr = gl.createProgram()!;
       gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 p; varying vec2 uv; void main(){ uv = vec2(p.x, -p.y) * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }'));
       gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, `precision mediump float;
-        varying vec2 uv; uniform sampler2D T; uniform float t; uniform vec2 m;
+        varying vec2 uv; uniform sampler2D T; uniform float t, sx, lit; uniform vec2 m; uniform vec3 acc;
         float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
@@ -576,7 +620,19 @@ const portrait = paint ? '/assets/about/alex-tegning.webp' : '/assets/about/alex
           q -= (d * 0.03 * gust + vec2(0.006 * gust, 0.0)) * w / vec2(1.777, 1.0);
           vec4 c = texture2D(T, q);
           float inb = step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0);
-          gl_FragColor = c * inb;
+          /* Painted like the mountain, in three flat tones, by the same sun:
+             the drawing gives the form, the sun's side gives the light. The
+             far side of the face is the sheet's own ink and is not there. */
+          float lum = dot(c.rgb / max(c.a, 0.001), vec3(0.3, 0.55, 0.15));
+          float side = (q.x - 0.502) * 1.777 / 0.2 * sx;
+          float br = n(g * 26.0) - 0.5 + (n(g * 70.0) - 0.5) * 0.5;
+          float v = lum * 1.05 + side * 0.3 + lit - 0.42 + br * 0.09;
+          vec3 ink = vec3(0.086, 0.075, 0.169);
+          vec3 mid = mix(vec3(0.2, 0.15, 0.42), acc * 0.42, 0.25);
+          vec3 hi = mix(acc, vec3(0.945, 0.91, 0.847), 0.3);
+          vec3 col = mix(ink, mid, step(0.5, v));
+          col = mix(col, hi, step(0.82, v));
+          gl_FragColor = vec4(col, 1.0) * c.a * inb;
         }`));
       gl.linkProgram(pr);
       gl.useProgram(pr);
@@ -586,6 +642,11 @@ const portrait = paint ? '/assets/about/alex-tegning.webp' : '/assets/about/alex
       gl.enableVertexAttribArray(loc);
       gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
       const uT = gl.getUniformLocation(pr, 't'), uM = gl.getUniformLocation(pr, 'm');
+      const uSx = gl.getUniformLocation(pr, 'sx'), uLit = gl.getUniformLocation(pr, 'lit'), uAcc = gl.getUniformLocation(pr, 'acc');
+      type Lys = { x: number; lit: number; acc: number[] };
+      let lys: Lys = (window as unknown as { lysLight?: Lys }).lysLight ?? { x: -0.6, lit: 0.4, acc: [0.95, 0.53, 0.42] };
+      let lx = lys.x, ll = lys.lit;
+      document.addEventListener('lys:light', (e) => { lys = (e as CustomEvent<Lys>).detail; });
       let ready = false, raf = 0, mx = 0, my = 0, tx = 0, ty = 0, seen = false;
       const load = () => {
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 1);
@@ -608,6 +669,10 @@ const portrait = paint ? '/assets/about/alex-tegning.webp' : '/assets/about/alex
         mx += (tx - mx) * 0.06; my += (ty - my) * 0.06;
         gl.uniform1f(uT, t);
         gl.uniform2f(uM, mx, my);
+        lx += (lys.x - lx) * 0.08; ll += (lys.lit - ll) * 0.08;
+        gl.uniform1f(uSx, Math.max(-1, Math.min(1, lx * 2.2)));
+        gl.uniform1f(uLit, ll);
+        gl.uniform3fv(uAcc, lys.acc);
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
