@@ -1633,13 +1633,17 @@ const words = lang === 'nb'
         [22, [0.56, 0.87, 0.93]],
       ], altDeg);
       const lit = 0.37 + 0.28 * ss(-6, 14, altDeg);
-      const key = [x, y, len, lit, ...acc].map((v) => v.toFixed(2)).join();
+      /* In coarse steps: a property on the root restyles the whole page, and
+         a frame lost to that would cost the mountain its resolution. */
+      const ox = Math.round(-x * len * 2) / 2, oy = Math.round(y * len * 2) / 2;
+      const rgb = acc.map((v) => Math.round(v * 255 / 3) * 3).join(' ');
+      const key = ox + ',' + oy + ',' + rgb + ',' + lit.toFixed(2) + ',' + x.toFixed(1);
       if (key === toldKey) return;
       toldKey = key;
       const st = document.documentElement.style;
-      st.setProperty('--lys-x', (-x * len).toFixed(2));
-      st.setProperty('--lys-y', (y * len).toFixed(2));
-      st.setProperty('--lys-accent', `rgb(${acc.map((v) => Math.round(v * 255)).join(' ')})`);
+      st.setProperty('--lys-x', String(ox));
+      st.setProperty('--lys-y', String(oy));
+      st.setProperty('--lys-accent', `rgb(${rgb})`);
       const detail = { x, lit, acc };
       (window as unknown as { lysLight?: typeof detail }).lysLight = detail;
       document.dispatchEvent(new CustomEvent('lys:light', { detail }));
