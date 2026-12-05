@@ -20,8 +20,8 @@ const { lang, paint = false } = Astro.props;
 const nb = lang === 'nb';
 const s = t(lang);
 /* The print's portrait has its edges dissolved into the dark; the painting's
-   is laid in three flat tones, half in shade (tools/make-portrait-paint.py). */
-const portrait = paint ? '/assets/about/alex-maleri.webp' : '/assets/about/alex-topp.webp';
+   is a drawing, lifted off its white ground (tools/make-portrait-cut.py). */
+const portrait = paint ? '/assets/about/alex-tegning.webp' : '/assets/about/alex-topp.webp';
 ---
 
 <div class:list={['always-dark', 'inst', 'pr', paint && 'paint']}>
@@ -46,7 +46,7 @@ const portrait = paint ? '/assets/about/alex-maleri.webp' : '/assets/about/alex-
       <!-- The portrait keeps its shadow side and has no frame: the grade is
            baked in with its edges dissolving. See tools/make-portrait-top.py. -->
       <div class="who-img rz" data-still={portrait}>
-        <img src={portrait} width="1024" height="1024" alt="" loading="lazy" decoding="async" />
+        <img src={portrait} width={paint ? 941 : 1024} height={paint ? 941 : 1024} alt="" loading="lazy" decoding="async" />
         <canvas class="rz-px" width="640" height="640" aria-hidden="true"></canvas>
         <span class="rz-scan" aria-hidden="true"></span>
       </div>
@@ -290,9 +290,8 @@ const portrait = paint ? '/assets/about/alex-maleri.webp' : '/assets/about/alex-
      The same label as its controls (see THE PAINTING'S OWN CONTROLS in
      Relieff), only larger: flat, square, the shade's ink with the lit
      snow's cream for type and the lit rock's ochre for what answers to the
-     hand. No paper-white surface anywhere. The portrait is painted like the
-     mountain; its shade IS the sheet, so only the lit half of the face
-     stands out of it. */
+     hand. No paper-white surface anywhere. The portrait is a drawing in the
+     same warm light; its black sweater runs out into the sheet. */
   .pr.paint { --paper: #f1e8d8; --ink: #16132b; --ochre: #dca55c; --poster: 'Archivo Variable', 'Figtree', system-ui, sans-serif; }
   .pr.paint .pr-cue { width: 2px; background: var(--paper); }
   .pr.paint .veil { background: rgba(22, 19, 43, 0.28); }
@@ -311,10 +310,10 @@ const portrait = paint ? '/assets/about/alex-maleri.webp' : '/assets/about/alex-
   .pr.paint .sheet-x:hover span, .pr.paint .sheet-x:hover span::after,
   .pr.paint .sheet-x:focus-visible span, .pr.paint .sheet-x:focus-visible span::after { background: var(--ochre); }
   .pr.paint .who-img {
-    width: clamp(180px, 17vw, 240px);
-    margin: 0 0 20px -28px;
+    width: clamp(200px, 19vw, 270px);
+    margin: -6px 0 6px -28px;
   }
-  /* The photograph just stands there: no squares, no scan line. */
+  /* The picture just stands there: no squares, no scan line. */
   .pr.paint .rz-px, .pr.paint .rz-scan { display: none; }
   .pr.paint .sheet-name {
     font-family: var(--poster);
