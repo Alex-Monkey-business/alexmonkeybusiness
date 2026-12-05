@@ -19,9 +19,9 @@ interface Props { lang: Lang; paint?: boolean }
 const { lang, paint = false } = Astro.props;
 const nb = lang === 'nb';
 const s = t(lang);
-/* The print's portrait has its edges dissolved into the dark; on paper it
-   is the clean cut-out, set on a block of colour. */
-const portrait = paint ? '/assets/about/alex.png' : '/assets/about/alex-topp.webp';
+/* The print's portrait has its edges dissolved into the dark; the painting's
+   is laid in three flat tones, half in shade (tools/make-portrait-paint.py). */
+const portrait = paint ? '/assets/about/alex-maleri.webp' : '/assets/about/alex-topp.webp';
 ---
 
 <div class:list={['always-dark', 'inst', 'pr', paint && 'paint']}>
@@ -287,34 +287,35 @@ const portrait = paint ? '/assets/about/alex.png' : '/assets/about/alex-topp.web
   }
 
   /* ---- The painting's sheet ---------------------------------------------
-     The same paper as its controls (see THE PAINTING'S OWN CONTROLS in
-     Relieff): flat, square, a hard shadow, the poster face. The portrait is
-     a photograph and stays one — cut out and set on a block of the sunlit
-     rock's ochre, the way a poster carries a photo. */
-  .pr.paint { --paper: #f1e8d8; --ink: #16132b; --poster: 'Archivo Variable', 'Figtree', system-ui, sans-serif; }
+     The same label as its controls (see THE PAINTING'S OWN CONTROLS in
+     Relieff), only larger: flat, square, the shade's ink with the lit
+     snow's cream for type and the lit rock's ochre for what answers to the
+     hand. No paper-white surface anywhere. The portrait is painted like the
+     mountain; its shade IS the sheet, so only the lit half of the face
+     stands out of it. */
+  .pr.paint { --paper: #f1e8d8; --ink: #16132b; --ochre: #dca55c; --poster: 'Archivo Variable', 'Figtree', system-ui, sans-serif; }
   .pr.paint .pr-cue { width: 2px; background: var(--paper); }
   .pr.paint .veil { background: rgba(22, 19, 43, 0.28); }
   .pr.paint .sheet {
     padding: 28px;
     border: 0;
     border-radius: 0;
-    background: var(--paper);
-    box-shadow: 10px 10px 0 var(--ink);
-    color: var(--ink);
+    background: var(--ink);
+    box-shadow: none;
+    color: var(--paper);
     font-family: var(--poster);
   }
   .pr.paint .sheet-x { border-radius: 0; }
   .pr.paint .sheet-x span,
-  .pr.paint .sheet-x span::after { height: 2px; background: var(--ink); }
-  .pr.paint .sheet-x:focus-visible { outline: 3px solid var(--ink); outline-offset: -6px; }
+  .pr.paint .sheet-x span::after { height: 2px; background: var(--paper); }
+  .pr.paint .sheet-x:hover span, .pr.paint .sheet-x:hover span::after,
+  .pr.paint .sheet-x:focus-visible span, .pr.paint .sheet-x:focus-visible span::after { background: var(--ochre); }
   .pr.paint .who-img {
-    width: clamp(160px, 15vw, 210px);
-    margin: 0 0 24px;
-    background: #dca55c;
-    box-shadow: 5px 5px 0 var(--ink);
+    width: clamp(180px, 17vw, 240px);
+    margin: 0 0 20px -28px;
   }
-  .pr.paint .who-img .rz-px { mix-blend-mode: normal; }
-  .pr.paint .rz-scan { height: 2px; background: var(--ink); }
+  /* The photograph just stands there: no squares, no scan line. */
+  .pr.paint .rz-px, .pr.paint .rz-scan { display: none; }
   .pr.paint .sheet-name {
     font-family: var(--poster);
     font-weight: 800;
@@ -324,12 +325,12 @@ const portrait = paint ? '/assets/about/alex.png' : '/assets/about/alex-topp.web
     letter-spacing: -0.02em;
   }
   .pr.paint .channels { margin-top: 22px; }
-  .pr.paint .channels li + li { border-top: 2px solid var(--ink); }
-  .pr.paint .channels a { padding: 13px 0; font-size: 15px; font-weight: 600; letter-spacing: 0; color: var(--ink); }
-  .pr.paint .ch-k { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: var(--ink); opacity: 0.55; }
-  .pr.paint .ch-go { color: var(--ink); font-weight: 800; }
+  .pr.paint .channels li + li { border-top: 1px solid color-mix(in srgb, var(--paper) 16%, transparent); }
+  .pr.paint .channels a { padding: 13px 0; font-size: 15px; font-weight: 500; letter-spacing: 0; color: var(--paper); }
+  .pr.paint .ch-k { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; color: color-mix(in srgb, var(--paper) 55%, var(--ink)); }
+  .pr.paint .ch-go { color: var(--ochre); font-weight: 800; }
   .pr.paint .channels a:hover .ch-v,
-  .pr.paint .channels a:focus-visible .ch-v { color: var(--ink); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+  .pr.paint .channels a:focus-visible .ch-v { color: var(--ochre); }
   @media (max-height: 640px) { .pr.paint .who-img { width: 120px; margin-bottom: 16px; } }
 
   @media (prefers-reduced-motion: reduce) {
@@ -351,7 +352,11 @@ const portrait = paint ? '/assets/about/alex.png' : '/assets/about/alex-topp.web
 
   /* The sheet's words arrive the way /about's do: names decode, the line
      types itself. */
+  /* The painting's sheet is paper: its words and its photograph are simply
+     there. The decode and the resolve belong to the instrument. */
+  const plain = !!document.querySelector('.pr.paint');
   const words = (s: HTMLElement) => {
+    if (plain) { s.querySelectorAll<HTMLElement>('[data-decode]').forEach((el) => el.classList.add('ready')); return; }
     s.querySelectorAll<HTMLElement>('[data-decode]').forEach((el, i) => decode(el, { delay: 120 + i * 160, perChar: 30 }));
     s.querySelectorAll<HTMLElement>('[data-type]').forEach((el) => {
       const text = (el.dataset.text ??= el.textContent ?? '');
@@ -457,7 +462,7 @@ const portrait = paint ? '/assets/about/alex.png' : '/assets/about/alex-topp.web
     requestAnimationFrame(() => { if (current === s) { s.classList.add('open'); if (!auto) veil.classList.add('open'); } });
     fit(s);
     words(s);
-    s.querySelectorAll<HTMLElement>('.rz').forEach((b) => resolve(b));
+    if (!plain) s.querySelectorAll<HTMLElement>('.rz').forEach((b) => resolve(b));
     if (!still()) s.querySelector<HTMLVideoElement>('video')?.play().catch(() => {});
     if (!auto) s.querySelector<HTMLElement>('.sheet-x')?.focus({ preventScroll: true });
     if (!viaHistory && !auto) {

@@ -283,75 +283,76 @@ const words = lang === 'nb'
   .relieff { touch-action: pan-y; }
 
   /* THE PAINTING'S OWN CONTROLS. Glass over a painting is two worlds: the
-     dark translucent pills belong to the print. Here everything that can be
-     pressed is a flat piece of paper in the lit snow's cream, square, with
-     a hard shadow in the shade's ink, and it moves like one: up off the
-     page on hover, down onto it when pressed. No blur, no glow, no line
-     thinner than two pixels. */
+     translucent pills belong to the print. Here a control is a flat, solid
+     label in the shade's ink with the lit snow's cream for type — a caption
+     on a picture, not a sticker on it. No blur, no glow, no shadow; on
+     hover it turns to the lit rock's ochre. */
   .relieff.paint {
     --paper: #f1e8d8;
     --ink: #16132b;
+    --ochre: #dca55c;
     --poster: 'Archivo Variable', 'Figtree', system-ui, sans-serif;
   }
   .relieff.paint .rl-mk {
     font-family: var(--poster);
-    font-size: 15px;
-    font-weight: 750;
-    font-stretch: 112%;
-    letter-spacing: -0.01em;
-    color: var(--ink);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0;
+    color: var(--paper);
   }
   .relieff.paint .rl-mk.on { opacity: 1; }
-  .relieff.paint .rl-mk-dot { width: 8px; height: 8px; border-radius: 0; background: var(--paper); box-shadow: 2px 2px 0 var(--ink); }
+  .relieff.paint .rl-mk-dot { width: 6px; height: 6px; border-radius: 0; background: var(--paper); }
   .relieff.paint .rl-mk-dot::after { display: none; }
   .relieff.paint .rl-mk-lead { height: 2px; background: var(--paper); }
   .relieff.paint .rl-mk[data-side='up'] .rl-mk-lead { width: 2px; height: 26px; }
-  .relieff.paint .rl-mk-label,
-  .relieff.paint .rl-light,
+  .relieff.paint .rl-mk-label {
+    padding: 9px 13px;
+    border-radius: 0;
+    background: var(--ink);
+    box-shadow: none;
+    transition: background-color 140ms linear, color 140ms linear;
+  }
+  .relieff.paint .rl-mk-go { color: inherit; }
+  .relieff.paint .rl-mk:hover .rl-mk-label,
+  .relieff.paint .rl-mk:focus-visible .rl-mk-label { background: var(--ochre); color: var(--ink); text-decoration: none; }
+  /* Where, how high and which light: one label of two rows. */
+  .relieff.paint .rl-ctl { gap: 0; align-items: stretch; }
   .relieff.paint .rl-where,
+  .relieff.paint .rl-light,
   .relieff.paint .rl-credit {
     border-radius: 0;
-    background: var(--paper);
-    color: var(--ink);
-    box-shadow: 5px 5px 0 var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+    box-shadow: none;
+    font-family: var(--poster);
+    letter-spacing: 0;
   }
-  .relieff.paint .rl-mk-label,
-  .relieff.paint .rl-light { transition: translate 120ms ease-out, box-shadow 120ms ease-out; }
-  .relieff.paint .rl-mk-label { padding: 10px 14px; }
-  .relieff.paint .rl-mk:hover .rl-mk-label,
-  .relieff.paint .rl-mk:focus-visible .rl-mk-label,
-  .relieff.paint .rl-light:hover,
-  .relieff.paint .rl-light:focus-visible { color: var(--ink); translate: -2px -2px; box-shadow: 7px 7px 0 var(--ink); text-decoration: none; }
-  .relieff.paint .rl-mk:active .rl-mk-label,
-  .relieff.paint .rl-light:active { translate: 3px 3px; box-shadow: 2px 2px 0 var(--ink); transform: none; }
-  .relieff.paint .rl-mk:focus-visible .rl-mk-label,
-  .relieff.paint .rl-light:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
-  .relieff.paint .rl-mk-go { color: var(--ink); }
-  .relieff.paint .rl-ctl { gap: 14px; }
   .relieff.paint .rl-where {
+    justify-content: space-between;
     margin: 0;
-    padding: 7px 11px;
-    box-shadow: 3px 3px 0 var(--ink);
-    font-family: var(--poster);
-    font-size: 13px;
-    font-weight: 600;
-    letter-spacing: 0;
+    padding: 11px 14px 0;
+    font-size: 12px;
+    font-weight: 500;
+    color: color-mix(in srgb, var(--paper) 62%, var(--ink));
   }
-  .relieff.paint .rl-src:hover, .relieff.paint .rl-src:focus-visible, .relieff.paint .rl-src[aria-expanded='true'] { color: var(--ink); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
-  .relieff.paint .rl-alt { color: var(--ink); font-weight: 750; }
+  .relieff.paint .rl-src:hover, .relieff.paint .rl-src:focus-visible, .relieff.paint .rl-src[aria-expanded='true'] { color: var(--paper); }
+  .relieff.paint .rl-alt { color: inherit; }
   .relieff.paint .rl-light {
-    height: 46px;
-    padding: 0 18px 0 16px;
-    font-family: var(--poster);
-    font-size: 15px;
-    font-weight: 750;
-    font-stretch: 112%;
-    letter-spacing: 0;
+    justify-content: space-between;
+    height: auto;
+    padding: 6px 14px 11px;
+    font-size: 14px;
+    font-weight: 600;
+    transition: color 140ms linear;
   }
-  .relieff.paint .rl-light-dot { width: 8px; height: 8px; border-radius: 0; background: var(--ink); }
-  .relieff.paint .rl-time { color: var(--ink); opacity: 0.6; font-weight: 500; font-stretch: 100%; }
-  .relieff.paint .rl-credit { font-family: var(--poster); font-size: 11px; font-weight: 500; letter-spacing: 0; }
-  .relieff.paint .rl-credit a:hover, .relieff.paint .rl-credit a:focus-visible { color: var(--ink); text-decoration: underline; }
+  .relieff.paint .rl-light:hover, .relieff.paint .rl-light:focus-visible { box-shadow: none; }
+  .relieff.paint .rl-light:hover .rl-light-w, .relieff.paint .rl-light:focus-visible .rl-light-w { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+  .relieff.paint .rl-light:active { transform: none; }
+  .relieff.paint .rl-light-dot { display: none; }
+  .relieff.paint .rl-light-w { min-width: 0; }
+  .relieff.paint .rl-time { color: inherit; font-weight: 500; }
+  .relieff.paint .rl-credit { margin-bottom: 10px; font-size: 11px; font-weight: 500; color: color-mix(in srgb, var(--paper) 70%, var(--ink)); }
+  .relieff.paint .rl-credit a:hover, .relieff.paint .rl-credit a:focus-visible { color: var(--paper); }
   :global(html.rl-drag), :global(html.rl-drag *) { cursor: ew-resize !important; }
   @media (prefers-reduced-motion: reduce) {
     .rl-mk-dot::after { animation: none !important; }
@@ -547,7 +548,7 @@ const words = lang === 'nb'
   uniform vec2 jit;
   uniform float expo, sat, contour, relief, grain, vig;
   uniform float ROCK, SNOW, DRIFT, WINTER;
-  uniform float PAINT;
+  uniform float PAINT, REVEAL;
 
   const float PX = ${(8000 / N).toFixed(6)};
   const vec2 ORIGIN = vec2(4048.0, 4326.0);
@@ -805,6 +806,8 @@ const words = lang === 'nb'
     vec3 sky = skyAt(rd, pix);
     /* Height of what this pixel sees, for the contour lines; the sky has none. */
     float hz = 0.0;
+    /* 1 where the painting has not reached yet (see PAINTED IN). */
+    float unp = 0.0;
     float onMap = 0.0;
     if (!hit) {
       col = sky + discs(rd, pix, q);
@@ -901,7 +904,15 @@ const words = lang === 'nb'
         vec3 nb = normalize(mix(n, nw2, 0.7));
         float v = max(dot(nb, sunDir), 0.0) * step(0.5, sh) + br * 0.16;
         float band = 0.45 * step(0.06, v) + 0.55 * step(0.4, v);
-        float aoB = mix(0.5, 1.0, step(0.66, ao + br * 0.18));
+        /* PAINTED IN, once, when the page opens: the picture is laid from
+           the valleys up to the summit in two passes with a ragged brush
+           edge — first the flat tones, then the light. Above the first
+           pass the canvas still shows only sky. */
+        float hr = p.z + br * 260.0;
+        float lay2 = step(hr, mix(1000.0, 5200.0, smoothstep(0.38, 1.0, REVEAL)));
+        unp = 1.0 - step(hr, mix(1000.0, 5200.0, smoothstep(0.0, 0.62, REVEAL)));
+        band *= lay2;
+        float aoB = mix(0.8, mix(0.5, 1.0, step(0.66, ao + br * 0.18)), lay2);
         vec3 rk = mix(vec3(0.2, 0.135, 0.085), vec3(0.13, 0.095, 0.075), step(0.5, wall + br * 0.3)) * ROCK;
         vec3 a2 = mix(rk, vec3(0.9, 0.88, 0.84) * SNOW, sn);
         /* Warm light against cold shade, the oldest trick in the paintbox:
@@ -945,6 +956,7 @@ const words = lang === 'nb'
       float rim = mix(smoothstep(0.7, 0.98, max(w.x, w.y)), smoothstep(0.45, 0.9, length(w)), down);
       col = mix(mix(air, sky * (1.0 - relief), down), col, 1.0 - rim);
       onMap = 1.0 - rim;
+      if (unp > 0.5) { col = sky; onMap = 0.0; }
     }
 
     /* THE PRINT. Exposure, a filmic curve, then most of the colour taken out:
@@ -979,7 +991,7 @@ const words = lang === 'nb'
     col += g * grain * (0.4 + 0.6 * (1.0 - abs(col.g - 0.45) * 1.8));
     /* For the painting, the alpha carries how far off this pixel is, on a
        log scale: the developer draws the ink line from it. */
-    o = vec4(col, PAINT > 0.0 ? clamp(log((hit ? t : 2.0e5) / 30.0) / 8.8, 0.0, 1.0) : 1.0);
+    o = vec4(col, PAINT > 0.0 ? clamp(log((hit && unp < 0.5 ? t : 2.0e5) / 30.0) / 8.8, 0.0, 1.0) : 1.0);
   }`;
 
 
@@ -1232,7 +1244,7 @@ const words = lang === 'nb'
       return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t + 3];
     };
     const v = {
-      PAINT: U('PAINT'), expo: U('expo'), ROCK: U('ROCK'), DRIFT: U('DRIFT'), WINTER: U('WINTER'), SNOW: U('SNOW'), sat: U('sat'), contour: U('contour'), relief: U('relief'), grain: U('grain'), vig: U('vig'),
+      PAINT: U('PAINT'), REVEAL: U('REVEAL'), expo: U('expo'), ROCK: U('ROCK'), DRIFT: U('DRIFT'), WINTER: U('WINTER'), SNOW: U('SNOW'), sat: U('sat'), contour: U('contour'), relief: U('relief'), grain: U('grain'), vig: U('vig'),
     };
     const qs = new URLSearchParams(location.search);
     const num = (k: string, d: number) => (qs.has(k) ? Number(qs.get(k)) : d);
@@ -1245,6 +1257,8 @@ const words = lang === 'nb'
     const ILLO = PAINT > 0;
     /* The ink line's width, in CSS pixels. */
     const INK = num('ink', 0.9);
+    /* How long the painting takes to be laid in when the page opens. */
+    const REVEAL_MS = num('reveal', 2800);
     const K_SKY = ILLO ? num('sky', 7) : 1, K_AMB = ILLO ? num('amb', 3.5) : 1, K_SUN = ILLO ? num('sunk', 0.7) : 1;
     const SHARP = num('sharp', ILLO ? 0 : 0.55), EXPO = num('expo', 1.3), SAT = num('sat', ILLO ? 1.7 : 0.3), GRAIN = num('grain', ILLO ? 0 : 0.024), VIG = num('vig', ILLO ? 0 : 0.55);
 
@@ -1541,8 +1555,10 @@ const words = lang === 'nb'
       py += (pyT - py) * (1 - Math.exp(-dt * 1.5));
       if (Math.abs(pxT - px) > 0.002 || Math.abs(pyT - py) > 0.002) busy = true;
       /* Out of the dark at the start, once. */
-      const expoK = still ? 1 : ss(0, 1, (now - (firstAt || now)) / 2200);
-      if (expoK < 1) busy = true;
+      /* The painting does not come out of the dark: it is painted in. */
+      const expoK = still || PAINT > 0 ? 1 : ss(0, 1, (now - (firstAt || now)) / 2200);
+      const revealK = still || !(PAINT > 0) ? 1 : clamp01((now - (firstAt || now) - 250) / REVEAL_MS);
+      if (expoK < 1 || revealK < 1) busy = true;
       if (busy) wantHi = false;
       const want = Math.min(wantHi ? restScale() : scale, restScale());
       if (curScale !== want) resize(want);
@@ -1607,6 +1623,7 @@ const words = lang === 'nb'
       gl.uniform1f(v.DRIFT, num('drift', 0));
       gl.uniform1f(v.WINTER, num('winter', 0));
       gl.uniform1f(v.PAINT, PAINT);
+      gl.uniform1f(v.REVEAL, revealK);
 
       const refine = wantHi && acc > 0;
       if (!(refine && acc >= ACC)) {
