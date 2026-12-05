@@ -28,7 +28,7 @@ const words = lang === 'nb'
   : { dawn: 'dawn', morning: 'morning', day: 'day', evening: 'evening', dusk: 'dusk', night: 'night', next: 'Next light' };
 ---
 
-<div class="relieff" data-paint={paint ? 1 : 0} data-words={JSON.stringify(words)} data-src="/hero/matterhorn-dem.webp" data-detail="/hero/matterhorn-detail.webp" data-ortho="/hero/matterhorn-ortho.webp" data-far="/hero/matterhorn-far.webp" data-routes={JSON.stringify(routes)}>
+<div class:list={['relieff', paint && 'paint']} data-paint={paint ? 1 : 0} data-words={JSON.stringify(words)} data-src="/hero/matterhorn-dem.webp" data-detail="/hero/matterhorn-detail.webp" data-ortho="/hero/matterhorn-ortho.webp" data-far="/hero/matterhorn-far.webp" data-routes={JSON.stringify(routes)}>
   <canvas class="rl-gl" aria-hidden="true"></canvas>
   <svg class="rl-route" aria-hidden="true">
     <path class="rl-trail" />
@@ -281,6 +281,77 @@ const words = lang === 'nb'
   .rl-light-w { min-width: 8ch; text-align: left; }
   .rl-time { color: var(--fg3); font-variant-numeric: tabular-nums; }
   .relieff { touch-action: pan-y; }
+
+  /* THE PAINTING'S OWN CONTROLS. Glass over a painting is two worlds: the
+     dark translucent pills belong to the print. Here everything that can be
+     pressed is a flat piece of paper in the lit snow's cream, square, with
+     a hard shadow in the shade's ink, and it moves like one: up off the
+     page on hover, down onto it when pressed. No blur, no glow, no line
+     thinner than two pixels. */
+  .relieff.paint {
+    --paper: #f1e8d8;
+    --ink: #16132b;
+    --poster: 'Archivo Variable', 'Figtree', system-ui, sans-serif;
+  }
+  .relieff.paint .rl-mk {
+    font-family: var(--poster);
+    font-size: 15px;
+    font-weight: 750;
+    font-stretch: 112%;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+  .relieff.paint .rl-mk.on { opacity: 1; }
+  .relieff.paint .rl-mk-dot { width: 8px; height: 8px; border-radius: 0; background: var(--paper); box-shadow: 2px 2px 0 var(--ink); }
+  .relieff.paint .rl-mk-dot::after { display: none; }
+  .relieff.paint .rl-mk-lead { height: 2px; background: var(--paper); }
+  .relieff.paint .rl-mk[data-side='up'] .rl-mk-lead { width: 2px; height: 26px; }
+  .relieff.paint .rl-mk-label,
+  .relieff.paint .rl-light,
+  .relieff.paint .rl-where,
+  .relieff.paint .rl-credit {
+    border-radius: 0;
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: 5px 5px 0 var(--ink);
+  }
+  .relieff.paint .rl-mk-label,
+  .relieff.paint .rl-light { transition: translate 120ms ease-out, box-shadow 120ms ease-out; }
+  .relieff.paint .rl-mk-label { padding: 10px 14px; }
+  .relieff.paint .rl-mk:hover .rl-mk-label,
+  .relieff.paint .rl-mk:focus-visible .rl-mk-label,
+  .relieff.paint .rl-light:hover,
+  .relieff.paint .rl-light:focus-visible { color: var(--ink); translate: -2px -2px; box-shadow: 7px 7px 0 var(--ink); text-decoration: none; }
+  .relieff.paint .rl-mk:active .rl-mk-label,
+  .relieff.paint .rl-light:active { translate: 3px 3px; box-shadow: 2px 2px 0 var(--ink); transform: none; }
+  .relieff.paint .rl-mk:focus-visible .rl-mk-label,
+  .relieff.paint .rl-light:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  .relieff.paint .rl-mk-go { color: var(--ink); }
+  .relieff.paint .rl-ctl { gap: 14px; }
+  .relieff.paint .rl-where {
+    margin: 0;
+    padding: 7px 11px;
+    box-shadow: 3px 3px 0 var(--ink);
+    font-family: var(--poster);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+  .relieff.paint .rl-src:hover, .relieff.paint .rl-src:focus-visible, .relieff.paint .rl-src[aria-expanded='true'] { color: var(--ink); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  .relieff.paint .rl-alt { color: var(--ink); font-weight: 750; }
+  .relieff.paint .rl-light {
+    height: 46px;
+    padding: 0 18px 0 16px;
+    font-family: var(--poster);
+    font-size: 15px;
+    font-weight: 750;
+    font-stretch: 112%;
+    letter-spacing: 0;
+  }
+  .relieff.paint .rl-light-dot { width: 8px; height: 8px; border-radius: 0; background: var(--ink); }
+  .relieff.paint .rl-time { color: var(--ink); opacity: 0.6; font-weight: 500; font-stretch: 100%; }
+  .relieff.paint .rl-credit { font-family: var(--poster); font-size: 11px; font-weight: 500; letter-spacing: 0; }
+  .relieff.paint .rl-credit a:hover, .relieff.paint .rl-credit a:focus-visible { color: var(--ink); text-decoration: underline; }
   :global(html.rl-drag), :global(html.rl-drag *) { cursor: ew-resize !important; }
   @media (prefers-reduced-motion: reduce) {
     .rl-mk-dot::after { animation: none !important; }

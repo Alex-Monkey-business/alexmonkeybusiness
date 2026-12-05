@@ -19,9 +19,12 @@ interface Props { lang: Lang; paint?: boolean }
 const { lang, paint = false } = Astro.props;
 const nb = lang === 'nb';
 const s = t(lang);
+/* The print's portrait has its edges dissolved into the dark; on paper it
+   is the clean cut-out, set on a block of colour. */
+const portrait = paint ? '/assets/about/alex.png' : '/assets/about/alex-topp.webp';
 ---
 
-<div class="always-dark inst pr">
+<div class:list={['always-dark', 'inst', 'pr', paint && 'paint']}>
   <Relieff lang={lang} paint={paint} />
   <h1 class="sr-only">Alex Monkey Business</h1>
 
@@ -42,8 +45,8 @@ const s = t(lang);
       <button class="sheet-x" type="button" aria-label={nb ? 'Lukk' : 'Close'}><span></span></button>
       <!-- The portrait keeps its shadow side and has no frame: the grade is
            baked in with its edges dissolving. See tools/make-portrait-top.py. -->
-      <div class="who-img rz" data-still="/assets/about/alex-topp.webp">
-        <img src="/assets/about/alex-topp.webp" width="1024" height="1024" alt="" loading="lazy" decoding="async" />
+      <div class="who-img rz" data-still={portrait}>
+        <img src={portrait} width="1024" height="1024" alt="" loading="lazy" decoding="async" />
         <canvas class="rz-px" width="640" height="640" aria-hidden="true"></canvas>
         <span class="rz-scan" aria-hidden="true"></span>
       </div>
@@ -282,6 +285,52 @@ const s = t(lang);
     .channels a { padding: 7px 0; }
     .who-img { width: 120px; }
   }
+
+  /* ---- The painting's sheet ---------------------------------------------
+     The same paper as its controls (see THE PAINTING'S OWN CONTROLS in
+     Relieff): flat, square, a hard shadow, the poster face. The portrait is
+     a photograph and stays one — cut out and set on a block of the sunlit
+     rock's ochre, the way a poster carries a photo. */
+  .pr.paint { --paper: #f1e8d8; --ink: #16132b; --poster: 'Archivo Variable', 'Figtree', system-ui, sans-serif; }
+  .pr.paint .pr-cue { width: 2px; background: var(--paper); }
+  .pr.paint .veil { background: rgba(22, 19, 43, 0.28); }
+  .pr.paint .sheet {
+    padding: 28px;
+    border: 0;
+    border-radius: 0;
+    background: var(--paper);
+    box-shadow: 10px 10px 0 var(--ink);
+    color: var(--ink);
+    font-family: var(--poster);
+  }
+  .pr.paint .sheet-x { border-radius: 0; }
+  .pr.paint .sheet-x span,
+  .pr.paint .sheet-x span::after { height: 2px; background: var(--ink); }
+  .pr.paint .sheet-x:focus-visible { outline: 3px solid var(--ink); outline-offset: -6px; }
+  .pr.paint .who-img {
+    width: clamp(160px, 15vw, 210px);
+    margin: 0 0 24px;
+    background: #dca55c;
+    box-shadow: 5px 5px 0 var(--ink);
+  }
+  .pr.paint .who-img .rz-px { mix-blend-mode: normal; }
+  .pr.paint .rz-scan { height: 2px; background: var(--ink); }
+  .pr.paint .sheet-name {
+    font-family: var(--poster);
+    font-weight: 800;
+    font-stretch: 118%;
+    font-size: clamp(30px, 3.4vw, 42px);
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+  .pr.paint .channels { margin-top: 22px; }
+  .pr.paint .channels li + li { border-top: 2px solid var(--ink); }
+  .pr.paint .channels a { padding: 13px 0; font-size: 15px; font-weight: 600; letter-spacing: 0; color: var(--ink); }
+  .pr.paint .ch-k { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: var(--ink); opacity: 0.55; }
+  .pr.paint .ch-go { color: var(--ink); font-weight: 800; }
+  .pr.paint .channels a:hover .ch-v,
+  .pr.paint .channels a:focus-visible .ch-v { color: var(--ink); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+  @media (max-height: 640px) { .pr.paint .who-img { width: 120px; margin-bottom: 16px; } }
 
   @media (prefers-reduced-motion: reduce) {
     .sheet, .veil { transition: none; }
