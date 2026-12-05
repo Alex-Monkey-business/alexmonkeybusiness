@@ -294,7 +294,7 @@ const words = lang === 'nb'
     --paper: #f1e8d8;
     --ink: #16132b;
     --ochre: var(--lys-accent, #f2876b);
-    --shade: rgba(30, 20, 84, 0.6);
+    --shade: rgba(30, 20, 84, 0.42);
     --sx: calc(var(--lys-x, -4) * 1px);
     --sy: calc(var(--lys-y, 5) * 1px);
     --poster: 'Archivo Variable', 'Figtree', system-ui, sans-serif;
@@ -368,6 +368,24 @@ const words = lang === 'nb'
   .relieff.paint.ready .rl-ctl::before { clip-path: inset(-30px); transition-delay: 0ms, 0ms, 2300ms; }
   .relieff.paint .rl-ctl > * { opacity: 0; transition: opacity 300ms linear; }
   .relieff.paint.ready .rl-ctl > * { opacity: 1; transition-delay: 2700ms; }
+  .relieff.paint .rl-ctl::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--ochre);
+    transform: skewX(-13deg);
+    clip-path: inset(0 100% 0 0);
+  }
+  .relieff.paint .rl-ctl:global(.flip)::after { animation: rl-flip 560ms cubic-bezier(0.5, 0, 0.2, 1); }
+  .relieff.paint .rl-ctl:global(.flip) .rl-light-w, .relieff.paint .rl-ctl:global(.flip) .rl-time { animation: rl-drop 520ms cubic-bezier(0.16, 1, 0.3, 1) 180ms backwards; }
+  @keyframes rl-flip {
+    0% { clip-path: inset(0 100% 0 0); }
+    45% { clip-path: inset(0 0 0 0); }
+    100% { clip-path: inset(0 0 0 100%); }
+  }
+  @keyframes rl-drop { from { opacity: 0; translate: 0 -10px; } }
+  .relieff.paint .rl-light-w, .relieff.paint .rl-time { display: inline-block; }
   /* Where, how high and which light: one sign of two rows. */
   .relieff.paint .rl-ctl { gap: 0; align-items: stretch; opacity: 1; padding: 0 8px; }
   .relieff.paint .rl-where,
@@ -409,6 +427,7 @@ const words = lang === 'nb'
   :global(html.rl-drag), :global(html.rl-drag *) { cursor: ew-resize !important; }
   @media (prefers-reduced-motion: reduce) {
     .relieff.paint .rl-mk-label, .relieff.paint .rl-mk-label::before, .relieff.paint .rl-ctl, .relieff.paint .rl-ctl::before, .relieff.paint .rl-ctl > *, .relieff.paint .rl-mk-go { transition: none !important; }
+    .relieff.paint .rl-ctl::after, .relieff.paint .rl-ctl * { animation: none !important; }
     .rl-mk-dot::after { animation: none !important; }
   }
 </style>
@@ -1352,6 +1371,13 @@ const words = lang === 'nb'
     addEventListener('keydown', (e) => { if (e.key === 'Escape') showCredit(false); });
     const lightBtn = root.querySelector<HTMLButtonElement>('.rl-light');
     const lightW = root.querySelector<HTMLElement>('.rl-light-w');
+    /* The painting's sign answers a change of light with a stroke of it. */
+    lightBtn?.addEventListener('click', () => {
+      const c = lightBtn.parentElement!;
+      c.classList.remove('flip');
+      void c.offsetWidth;
+      c.classList.add('flip');
+    });
     const words = JSON.parse(root.dataset.words ?? '{}') as Record<string, string>;
     /* What to call the light that is showing, from the sun's height. */
     const nameFor = (min: number, alt: number) =>
@@ -1598,7 +1624,7 @@ const words = lang === 'nb'
       let y = Math.max(0.35, Math.abs(d[0] * upv[0] + d[1] * upv[1] + d[2] * upv[2]));
       const l = Math.hypot(x, y) || 1;
       x /= l; y /= l;
-      const len = 5 + 6 * (1 - ss(2, 40, Math.abs(altDeg)));
+      const len = 3 + 4 * (1 - ss(2, 40, Math.abs(altDeg)));
       const acc = ramp([
         [-9, [0.74, 0.79, 0.97]],
         [-2, [1.0, 0.45, 0.43]],
@@ -1606,7 +1632,7 @@ const words = lang === 'nb'
         [13, [1.0, 0.66, 0.5]],
         [22, [0.56, 0.87, 0.93]],
       ], altDeg);
-      const lit = 0.25 + 0.38 * ss(-6, 14, altDeg);
+      const lit = 0.37 + 0.28 * ss(-6, 14, altDeg);
       const key = [x, y, len, lit, ...acc].map((v) => v.toFixed(2)).join();
       if (key === toldKey) return;
       toldKey = key;
