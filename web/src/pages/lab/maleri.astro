@@ -1,0 +1,12 @@
+---
+/* The front page as a painting: the mountain's real shape, the light laid
+   in three flat steps with brush edges. See THE PAINTING in
+   `components/Relieff.astro`. */
+import Layout from '../../layouts/Layout.astro';
+import { swisstopoCredit } from '../../data/photoCredit';
+import Premium from '../../components/pages/Premium.astro';
+---
+
+<Layout title="Variant — Maleri" nav="inst" credit={swisstopoCredit} navMenu={false}>
+  <Premium lang="nb" paint />
+</Layout>

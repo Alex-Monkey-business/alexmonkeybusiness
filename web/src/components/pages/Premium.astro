@@ -15,14 +15,14 @@ import { contact } from '../../data/contact';
 import { t, type Lang } from '../../i18n';
 import '../../styles/instrument.css';
 
-interface Props { lang: Lang; facet?: number }
-const { lang, facet = 0 } = Astro.props;
+interface Props { lang: Lang; facet?: number; paint?: boolean }
+const { lang, facet = 0, paint = false } = Astro.props;
 const nb = lang === 'nb';
 const s = t(lang);
 ---
 
 <div class="always-dark inst pr">
-  <Relieff lang={lang} facet={facet} />
+  <Relieff lang={lang} facet={facet} paint={paint} />
   <h1 class="sr-only">Alex Monkey Business</h1>
 
   <section class="pr-wp pr-start" data-wp>

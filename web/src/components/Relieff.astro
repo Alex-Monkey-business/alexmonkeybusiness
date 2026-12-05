@@ -21,14 +21,14 @@ import { swisstopoCredit as credit, copernicusCredit as cop } from '../data/phot
 
 /* `facet`: the width in metres of the low-poly mesh the mountain is cut
    into; 0 leaves it as the print. See THE FACETS in the shader. */
-interface Props { lang?: 'nb' | 'en'; facet?: number }
-const { lang = 'nb', facet = 0 } = Astro.props;
+interface Props { lang?: 'nb' | 'en'; facet?: number; paint?: boolean }
+const { lang = 'nb', facet = 0, paint = false } = Astro.props;
 const words = lang === 'nb'
   ? { dawn: 'gry', morning: 'morgen', day: 'dag', evening: 'kveld', dusk: 'skumring', night: 'natt', next: 'Neste lys' }
   : { dawn: 'dawn', morning: 'morning', day: 'day', evening: 'evening', dusk: 'dusk', night: 'night', next: 'Next light' };
 ---
 
-<div class="relieff" data-facet={facet} data-words={JSON.stringify(words)} data-src="/hero/matterhorn-dem.webp" data-detail="/hero/matterhorn-detail.webp" data-ortho="/hero/matterhorn-ortho.webp" data-far="/hero/matterhorn-far.webp" data-routes={JSON.stringify(routes)}>
+<div class="relieff" data-facet={facet} data-paint={paint ? 1 : 0} data-words={JSON.stringify(words)} data-src="/hero/matterhorn-dem.webp" data-detail="/hero/matterhorn-detail.webp" data-ortho="/hero/matterhorn-ortho.webp" data-far="/hero/matterhorn-far.webp" data-routes={JSON.stringify(routes)}>
   <canvas class="rl-gl" aria-hidden="true"></canvas>
   <svg class="rl-route" aria-hidden="true">
     <path class="rl-trail" />
@@ -476,7 +476,7 @@ const words = lang === 'nb'
   uniform vec2 jit;
   uniform float expo, sat, contour, relief, grain, vig;
   uniform float ROCK, SNOW, DRIFT, WINTER;
-  uniform float FACET;
+  uniform float FACET, PAINT;
 
   const float PX = ${(8000 / N).toFixed(6)};
   const vec2 ORIGIN = vec2(4048.0, 4326.0);
@@ -891,6 +891,27 @@ const words = lang === 'nb'
       vec3 sunRock = mix(vec3(dot(sunCol, vec3(0.3, 0.5, 0.2))), sunCol, 0.66);
       vec3 sunLit = mix(sunRock, sunCol, snow);
       col = alb * (sunLit * dif * sh + amb) + sunCol * spec;
+      /* THE PAINTING. The mountain's real shape, but laid in like gouache:
+         the light in three flat steps instead of a gradient, the shadow one
+         hard dark shape, rock and snow one tone each, and every boundary
+         pushed about by the rock's own noise so it reads as a brush edge,
+         not a threshold. No photograph is used for tone, only for where
+         the snow lies. */
+      if (PAINT > 0.0) {
+        float br = (f2 - 0.5) * 1.1 + (fbm(p.xy / 260.0) - 0.5) * 0.9 + (f1 - 0.5) * 0.35 * near;
+        float sn = step(0.5, snow + br * 0.22);
+        vec3 nb = normalize(mix(n, nw2, 0.7));
+        float v = max(dot(nb, sunDir), 0.0) * step(0.5, sh) + br * 0.16;
+        float band = 0.45 * step(0.06, v) + 0.55 * step(0.4, v);
+        float aoB = mix(0.5, 1.0, step(0.66, ao + br * 0.18));
+        vec3 rk = mix(vec3(0.115, 0.092, 0.078), vec3(0.058, 0.06, 0.074), step(0.5, wall + br * 0.3)) * ROCK;
+        vec3 a2 = mix(rk, vec3(0.86, 0.89, 0.93) * SNOW, sn);
+        col = a2 * (sunCol * band + ambCol * aoB * 0.85);
+        if (fillCol.b > 0.0) {
+          float mb = step(0.25, max(dot(nb, moonDir), 0.0) + br * 0.16);
+          col += a2 * (moonCol * mb * 0.8 + fillCol * aoB * 0.7);
+        }
+      }
       if (fillCol.b > 0.0) {
         float md = max(dot(n, moonDir), 0.0);
         float ms = (md > 0.0 && moonCol.b > 0.0) ? shadow(p + n * 1.5, moonDir, t * pix) : 0.0;
@@ -928,7 +949,7 @@ const words = lang === 'nb'
     col = aces(col * 2.2 * expo);
     float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
     col = mix(vec3(lum), col, sat);
-    if (FACET <= 0.0) col *= mix(vec3(0.9, 0.95, 1.04), vec3(1.04, 1.0, 0.94), smoothstep(0.02, 0.5, lum));
+    if (FACET <= 0.0 && PAINT <= 0.0) col *= mix(vec3(0.9, 0.95, 1.04), vec3(1.04, 1.0, 0.94), smoothstep(0.02, 0.5, lum));
     col = pow(max(col, 0.0), vec3(1.0 / 2.2));
     col = mix(col, col * col * (3.0 - 2.0 * col), 0.22);
     col = col * 0.965 + 0.012;
@@ -1189,18 +1210,21 @@ const words = lang === 'nb'
       return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t + 3];
     };
     const v = {
-      FACET: U('FACET'), expo: U('expo'), ROCK: U('ROCK'), DRIFT: U('DRIFT'), WINTER: U('WINTER'), SNOW: U('SNOW'), sat: U('sat'), contour: U('contour'), relief: U('relief'), grain: U('grain'), vig: U('vig'),
+      FACET: U('FACET'), PAINT: U('PAINT'), expo: U('expo'), ROCK: U('ROCK'), DRIFT: U('DRIFT'), WINTER: U('WINTER'), SNOW: U('SNOW'), sat: U('sat'), contour: U('contour'), relief: U('relief'), grain: U('grain'), vig: U('vig'),
     };
     const qs = new URLSearchParams(location.search);
     const num = (k: string, d: number) => (qs.has(k) ? Number(qs.get(k)) : d);
     /* The print's settings. `?sat=` and friends are for looking, not for
        shipping. */
     const FACET = num('facet', Number(root.dataset.facet ?? 0));
+    const PAINT = num('paint', Number(root.dataset.paint ?? 0));
+    /* Either one is an illustration rather than a print. */
+    const ILLO = FACET > 0 || PAINT > 0;
     /* The facets are an illustration, not an exposure: the sky is let up
        into a colour, the shade is filled from it, and the sun is held back
        so lit snow keeps its planes apart. */
-    const K_SKY = FACET ? num('sky', 7) : 1, K_AMB = FACET ? num('amb', 3.5) : 1, K_SUN = FACET ? num('sunk', 0.7) : 1;
-    const SHARP = num('sharp', FACET ? 0 : 0.55), EXPO = num('expo', 1.3), SAT = num('sat', FACET ? 1.7 : 0.3), GRAIN = num('grain', FACET ? 0 : 0.024), VIG = num('vig', FACET ? 0 : 0.55);
+    const K_SKY = ILLO ? num('sky', 7) : 1, K_AMB = ILLO ? num('amb', 3.5) : 1, K_SUN = ILLO ? num('sunk', 0.7) : 1;
+    const SHARP = num('sharp', ILLO ? 0 : 0.55), EXPO = num('expo', 1.3), SAT = num('sat', ILLO ? 1.7 : 0.3), GRAIN = num('grain', ILLO ? 0 : 0.024), VIG = num('vig', ILLO ? 0 : 0.55);
 
     /* ---- Time ------------------------------------------------------------ */
     /* The page opens on one light and stays there: no day racing past. The
@@ -1561,6 +1585,7 @@ const words = lang === 'nb'
       gl.uniform1f(v.DRIFT, num('drift', 0));
       gl.uniform1f(v.WINTER, num('winter', 0));
       gl.uniform1f(v.FACET, FACET);
+      gl.uniform1f(v.PAINT, PAINT);
 
       const refine = wantHi && acc > 0;
       if (!(refine && acc >= ACC)) {
