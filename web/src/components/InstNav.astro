@@ -39,6 +39,7 @@ const year = new Date().getFullYear();
 <nav class="inav" aria-label={s.nav.menu}>
   <a href={path(lang, '/')} class="inav-home" aria-label="home">
     <AmbMark height={22} class="inav-mark" />
+    <span class="inav-full" aria-hidden="true">alex monkey business</span>
   </a>
 
   {menu && <button class="inav-btn" type="button" aria-expanded="false" aria-controls="inav-panel" aria-label={s.nav.menu}>
@@ -103,7 +104,29 @@ const year = new Date().getFullYear();
   .inav.away { transform: translateY(-120%); opacity: 0; }
   .inav > * { pointer-events: auto; }
   .inav-home { color: inherit; display: inline-flex; }
-  :global(.inav-mark) { display: block; }
+  :global(.inav-mark) { display: block; transition: opacity 180ms linear; }
+  /* Under the hand the mark spells itself out: the three letters give way
+     to the name, written from the left. */
+  .inav-home { position: relative; align-items: center; text-decoration: none; }
+  .inav-full {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    translate: 0 -50%;
+    white-space: nowrap;
+    font-family: var(--font-inst);
+    font-size: 12px;
+    letter-spacing: 0.16em;
+    text-transform: lowercase;
+    clip-path: inset(-4px 100% -4px 0);
+    transition: clip-path 260ms cubic-bezier(0.5, 0, 0.8, 0.4);
+  }
+  :global(body:has(.pr.paint)) .inav-full { font-family: 'Archivo Variable', 'Figtree', system-ui, sans-serif; font-size: 15px; font-weight: 700; font-stretch: 112%; letter-spacing: -0.01em; }
+  @media (hover: hover) {
+    .inav-home:hover :global(.inav-mark), .inav-home:focus-visible :global(.inav-mark) { opacity: 0; }
+    .inav-home:hover .inav-full, .inav-home:focus-visible .inav-full { clip-path: inset(-4px 0 -4px 0); transition: clip-path 520ms cubic-bezier(0.16, 1, 0.3, 1) 80ms; }
+  }
+  @media (prefers-reduced-motion: reduce) { .inav-full, :global(.inav-mark) { transition: none !important; } }
 
   .inav-lang {
     display: inline-flex;

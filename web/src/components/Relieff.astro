@@ -24,8 +24,8 @@ import { swisstopoCredit as credit, copernicusCredit as cop } from '../data/phot
 interface Props { lang?: 'nb' | 'en'; paint?: boolean }
 const { lang = 'nb', paint = false } = Astro.props;
 const words = lang === 'nb'
-  ? { dawn: 'gry', morning: 'morgen', day: 'dag', evening: 'kveld', dusk: 'skumring', night: 'natt', next: 'Neste lys' }
-  : { dawn: 'dawn', morning: 'morning', day: 'day', evening: 'evening', dusk: 'dusk', night: 'night', next: 'Next light' };
+  ? { dawn: 'gry', morning: 'morgen', day: 'dag', evening: 'kveld', dusk: 'skumring', night: 'natt', next: 'Neste lys', contact: 'ta kontakt' }
+  : { dawn: 'dawn', morning: 'morning', day: 'day', evening: 'evening', dusk: 'dusk', night: 'night', next: 'Next light', contact: 'get in touch' };
 ---
 
 <div class:list={['relieff', paint && 'paint']} data-paint={paint ? 1 : 0} data-words={JSON.stringify(words)} data-src="/hero/matterhorn-dem.webp" data-detail="/hero/matterhorn-detail.webp" data-ortho="/hero/matterhorn-ortho.webp" data-far="/hero/matterhorn-far.webp" data-routes={JSON.stringify(routes)}>
@@ -39,7 +39,7 @@ const words = lang === 'nb'
 
   <!-- The one point: the summit. It opens the person (see Premium). -->
   <button class="rl-mk" type="button" data-id="alex" data-side="right">
-    <span class="rl-mk-dot"></span><span class="rl-mk-lead"></span><span class="rl-mk-label">alex monkey business<span class="rl-mk-go" aria-hidden="true">→</span></span>
+    <span class="rl-mk-dot"></span><span class="rl-mk-lead"></span><span class="rl-mk-label">{words.contact}<span class="rl-mk-go" aria-hidden="true">→</span></span>
   </button>
 
   <!-- Bottom right: where and how high, and the light as one button. It
