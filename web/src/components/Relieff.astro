@@ -43,8 +43,8 @@ const words = lang === 'nb'
   </button>
 
   <!-- Bottom right: where and how high, and the light as one button. It
-       says what the light is; pressed, it goes to the next one. Dragging
-       the mountain sideways moves the day too, for whoever finds it. -->
+       says what the light is; pressed, it goes to the next one. Nothing
+       else moves the day: it follows the clock in Zermatt. -->
   <div class="rl-ctl">
     <!-- The credit the data asks for, kept behind the mountain's name. -->
     <p class="rl-credit" id="rl-credit" hidden>
@@ -435,7 +435,6 @@ const words = lang === 'nb'
   .relieff.paint .rl-time { color: inherit; font-weight: 500; }
   .relieff.paint .rl-credit { margin: 0; padding: 10px 14px 0 20px; font-size: 11px; font-weight: 500; color: color-mix(in srgb, var(--paper) 70%, var(--ink)); }
   .relieff.paint .rl-credit a:hover, .relieff.paint .rl-credit a:focus-visible { color: var(--ochre); }
-  :global(html.rl-drag), :global(html.rl-drag *) { cursor: ew-resize !important; }
   @media (prefers-reduced-motion: reduce) {
     .relieff.paint .rl-mk-label, .relieff.paint .rl-mk-label::before, .relieff.paint .rl-ctl, .relieff.paint .rl-ctl::before, .relieff.paint .rl-ctl > *, .relieff.paint .rl-mk-go { transition: none !important; }
     .relieff.paint .rl-ctl::after, .relieff.paint .rl-ctl * { animation: none !important; }
@@ -1407,28 +1406,6 @@ const words = lang === 'nb'
       target = next - nowMin;
       kick();
     });
-    /* Drag the mountain sideways: the screen's width is a day. Not on a
-       control, and on a phone only when the swipe is sideways: up and down
-       is still the scroll (the root is touch-action: pan-y). */
-    let dragX: number | null = null, dragFrom = 0, dragging = false;
-    root.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0 || (e.target as HTMLElement).closest('a, button, input')) return;
-      dragX = e.clientX;
-      dragFrom = target;
-      dragging = false;
-    });
-    addEventListener('pointermove', (e) => {
-      if (dragX === null) return;
-      const dx = e.clientX - dragX;
-      if (!dragging && Math.abs(dx) < 6) return;
-      dragging = true;
-      document.documentElement.classList.add('rl-drag');
-      target = dragFrom + (dx / innerWidth) * 1440;
-      kick();
-    });
-    const dragEnd = () => { dragX = null; dragging = false; document.documentElement.classList.remove('rl-drag'); };
-    addEventListener('pointerup', dragEnd);
-    addEventListener('pointercancel', dragEnd);
 
     /* ---- The flight -------------------------------------------------------- */
     /*
@@ -1685,7 +1662,7 @@ const words = lang === 'nb'
       // With reduced motion, a scroll or light change jumps straight to its
       // destination. Replace the accumulated image even without easing.
       let busy = still && (target !== offset || uT !== uS);
-      const k = 1 - Math.exp(-dt * (dragX === null ? 2.2 : 10));
+      const k = 1 - Math.exp(-dt * 2.2);
       offset += (target - offset) * (still ? 1 : k);
       if (Math.abs(target - offset) < 0.5) offset = target; else busy = true;
       /* The scroll is followed with a slow hand: a camera on a crane, not a
