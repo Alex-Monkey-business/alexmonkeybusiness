@@ -1,9 +1,10 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import { swisstopoCredit } from '../data/photoCredit';
+import '@fontsource-variable/archivo/wdth.css';
 import Premium from '../components/pages/Premium.astro';
 ---
 
 <Layout nav="inst" credit={swisstopoCredit} navMenu={false}>
-  <Premium lang="nb" />
+  <Premium lang="nb" paint />
 </Layout>
