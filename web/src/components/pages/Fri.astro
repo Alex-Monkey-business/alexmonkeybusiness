@@ -1,0 +1,206 @@
+---
+import '@fontsource-variable/archivo/standard.css';
+import '@fontsource-variable/archivo/standard-italic.css';
+import { contact } from '../../data/contact';
+import { HTML_LANG, LANGS, langFromUrl, path, t } from '../../i18n';
+
+const phone = contact.find(c => c.key === 'phone')!;
+const email = contact.find(c => c.key === 'email')!;
+const linkedin = contact.find(c => c.key === 'linkedin')!;
+const x = contact.find(c => c.key === 'x')!;
+const lang = langFromUrl(Astro.url);
+const nav = t(lang).nav;
+const english = lang === 'en';
+const lab = Astro.url.pathname.startsWith('/lab/');
+const title = lab ? 'Fri · Alex Monkey Business' : 'Alex Monkey Business';
+const canonical = new URL(path(lang, '/'), Astro.site).href;
+const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
+---
+<!doctype html>
+<html lang={HTML_LANG[lang]}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {lab && <meta name="robots" content="noindex, follow" />}
+    <link rel="canonical" href={canonical} />
+    {!lab && LANGS.map(l => <link rel="alternate" hreflang={HTML_LANG[l]} href={new URL(path(l, '/'), Astro.site).href} />)}
+    {!lab && <link rel="alternate" hreflang="x-default" href={Astro.site?.href} />}
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:locale" content={english ? 'en_US' : 'nb_NO'} />
+    <meta property="og:image" content={card} />
+    <meta property="og:image:alt" content={english ? 'Ski tracks below the Matterhorn' : 'Skispor under Matterhorn'} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content={card} />
+    <meta name="theme-color" content="#063598" />
+    <link rel="icon" href="/brand/icons/favicon.svg" />
+    <link rel="preload" as="image" href="/assets/fri/summit.webp" />
+    <link rel="preload" as="image" href="/assets/fri/freeride.webp" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <main id="start" class="loading">
+      <div class="stage">
+        <canvas aria-hidden="true"></canvas>
+        <a class="contact" href="#kontakt">{nav.cta}</a>
+        <h1>Alex<br />Monkey<br />Business</h1>
+        <a class="cue" href="#inn">
+          <svg width="22" height="26" viewBox="0 0 22 26" fill="none" aria-hidden="true">
+            <path d="M11 1v22M2 14l9 9 9-9" stroke="currentColor" stroke-width="2.4"/>
+          </svg>
+          {english ? 'Scroll in' : 'Scroll inn'}
+        </a>
+        <section aria-label={nav.about}>
+          <h2>{nav.cta}</h2>
+          <a class="ring" href={phone.href} aria-label={english ? `Call Alexander Samnøy at ${phone.value}` : `Ring Alexander Samnøy på ${phone.value}`}></a>
+          <div class="links">
+            <a href={phone.href}>{phone.value}</a>
+            <a href={email.href}>{email.value}</a>
+          </div>
+          <div class="social">
+            <a href={linkedin.href} target="_blank" rel="noopener noreferrer me">LinkedIn ↗</a>
+            <a href={x.href} target="_blank" rel="noopener noreferrer me">X ↗</a>
+          </div>
+        </section>
+        <a class="back" href="#start">↑ {english ? 'Back to top' : 'Til start'}</a>
+        <div class="meter" aria-hidden="true"><i></i></div>
+      </div>
+      <div id="inn"></div>
+      <div id="kontakt"></div>
+    </main>
+    <script>
+      import { start } from '../../scripts/fri';
+      start().finally(() => document.querySelector('main')!.classList.remove('loading'));
+    </script>
+  </body>
+</html>
+
+<style>
+  * { box-sizing: border-box; }
+  html {
+    background: #063598;
+    color: #fff4dc;
+    font: 650 clamp(15px, 1.15vw, 22px) 'Archivo Variable', sans-serif;
+    letter-spacing: -.025em;
+    scroll-behavior: smooth;
+    --pad: clamp(21px, 4vw, 94px);
+    --ink: #081f54;
+  }
+  body, h1, h2 { margin: 0; }
+  main { position: relative; }
+  main.ready { height: 690svh; }
+  #inn, #kontakt { position: absolute; top: 41%; }
+  #kontakt { top: auto; bottom: 0; }
+  .stage {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    overflow: hidden;
+    isolation: isolate;
+    background: url('/assets/fri/summit.webp') center / cover;
+  }
+  canvas, section { position: absolute; inset: 0; width: 100%; height: 100%; }
+  canvas { z-index: -1; }
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: inherit;
+    text-decoration: none;
+    gap: .6em;
+  }
+  a:focus-visible { outline: 3px solid #ff661d; outline-offset: 4px; }
+  a:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .contact {
+    position: absolute;
+    z-index: 2;
+    top: clamp(14px, 3.8svh, 60px);
+    right: var(--pad);
+    font-size: clamp(14px, 1.05vw, 18px);
+    font-weight: 500;
+    text-shadow: 0 1px 5px #00226688;
+  }
+  h1, h2 {
+    position: absolute;
+    font-style: italic;
+    font-weight: 900;
+    font-stretch: 94%;
+    letter-spacing: -.075em;
+    line-height: .82;
+    transform-origin: left center;
+    transform: rotate(-5deg);
+    text-shadow: 0 .025em 0 #112560;
+    pointer-events: none;
+  }
+  h1 { left: var(--pad); top: 23%; font-size: min(8.5vw, 15.5svh); }
+  .cue, .back, .social {
+    position: absolute;
+    bottom: clamp(22px, 5svh, 80px);
+    left: var(--pad);
+    color: var(--ink);
+    font-weight: 750;
+  }
+  .social { display: flex; left: calc(var(--pad) + 10em); gap: 1.4em; }
+  .social a { min-width: 44px; }
+  .cue svg { height: 1.35em; }
+  .back, .ready section { visibility: hidden; }
+  @media (scripting: enabled) {
+    .loading section { visibility: hidden; }
+  }
+  section { pointer-events: none; }
+  section a { pointer-events: auto; }
+  h2 {
+    font-size: min(14vw, 21svh);
+    top: 21%;
+    left: var(--pad);
+    width: 46%;
+  }
+  :lang(en) h2 { font-size: min(13vw, 20svh); word-spacing: .08em; }
+  .ring {
+    position: absolute;
+    transform: translateX(-50%) skewX(-9deg);
+    border-radius: 8%;
+  }
+  .links {
+    position: absolute;
+    bottom: 17%;
+    left: var(--pad);
+    display: flex;
+    gap: 1.6em;
+    white-space: nowrap;
+    color: var(--ink);
+    font-size: 1.15em;
+    font-weight: 750;
+  }
+  .meter { position: absolute; inset: auto 0 0; height: 4px; pointer-events: none; }
+  i { display: block; height: 100%; background: #ff501c; transform-origin: left; transform: scaleX(0); }
+  main:not(.ready) :is(.cue,h2,.ring,canvas,.contact) { display: none; }
+  main:not(.ready) :is(.links,.social) { background: #fff4dc; padding: 0 1.2em; }
+  @media (max-aspect-ratio: 1/1) {
+    h1 { top: max(16%, 81px); font-size: min(17vw, 10svh); }
+    h2 { top: 9%; left: 0; width: 100%; text-align: center; transform-origin: center; font-size: min(19vw, 13svh); }
+    :lang(en) h2 { font-size: min(15vw, 12svh); }
+    .links { bottom: max(8%, 52px); left: 50%; transform: translateX(-50%); flex-direction: column; align-items: center; gap: 0; }
+    .social { bottom: 2%; left: auto; right: var(--pad); }
+    .back { bottom: 2%; }
+    .cue { bottom: 2%; }
+  }
+  @media (max-height: 500px) and (orientation: landscape) {
+    .contact { top: 4px; }
+    .cue, .back, .social { bottom: 1%; font-size: 14px; }
+  }
+  @media (max-width: 900px) and (orientation: landscape) {
+    .links { font-size: 13px; gap: 1em; }
+  }
+  @media (max-width: 650px) and (orientation: landscape) and (max-aspect-ratio: 3/2) {
+    .links { flex-direction: column; gap: 0; bottom: 13%; }
+  }
+  @media (max-width: 365px) {
+    .links { font-size: 15px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    main.ready { height: 300svh; }
+  }
+</style>
