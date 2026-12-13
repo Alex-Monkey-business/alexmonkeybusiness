@@ -19,6 +19,10 @@ export async function start() {
   const back = main.querySelector<HTMLElement>('.back')!;
   const contact = main.querySelector('section')!;
   const contactLink = main.querySelector<HTMLElement>('.contact')!;
+  const flightCanvas = document.createElement('canvas');
+  const source = main.querySelector<HTMLDetailsElement>('.source')!;
+  type Flight = Awaited<ReturnType<typeof import('./matterhornFlight').prepareFlight>>;
+  let flight: Flight = null;
   const ring = contact.querySelector<HTMLElement>('.ring')!;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const load = async (name: string) => {
@@ -81,7 +85,7 @@ export async function start() {
   }
 
   function office(t: number) {
-    const width = portrait ? Math.min(w * .92, h * .73) : Math.min(w * .56, h * 1.02);
+    const width = portrait ? Math.min(w * .92, h * .73) : Math.min(w * .53, h * 1.02);
     const height = width / 1.5;
     const left = portrait ? (w - width) / 2 + width * .03 : w * .98 - width;
     const top = h * (portrait ? .893 : .959) - height;
@@ -103,30 +107,46 @@ export async function start() {
     ctx.translate(x, y);
     ctx.scale(unit, unit);
     ctx.translate(-602, -204);
-    if (t < .6) {
-      // Long blue contact shadow on the snow extends to camera right.
-      ctx.fillStyle = 'rgba(24,58,145,.54)';
-      const shadow = new Path2D('M145 988L335 864L1070 881L1210 884L1920 1003L1340 998L1110 1032L941 994L574 1004L420 983L182 995Z');
-      ctx.fill(shadow);
-    }
     ctx.drawImage(desk, 0, 0, 1536, 1024);
-    // The skis are planted in the snow just forward of the left table leg.
-    ctx.translate(portrait ? 42 : 24, 1000);
-    ctx.rotate(portrait ? .033 : .12);
-    const skiHeight = portrait ? Math.min(1150, h * .442 / glass) : 1110;
-    const skiWidth = skiHeight * (portrait ? .314 : .37);
-    ctx.drawImage(skis, -skiWidth / 2, -skiHeight, skiWidth, skiHeight);
+    // The buried tails sit 82% of the way down the cutout. Keep the poles
+    // clear of the lettering on desktop and inside the frame on mobile.
+    const skiHeight = portrait ? Math.min(1190, h * .449 / glass) : 1140;
+    const skiWidth = skiHeight * (portrait ? .322 : .383);
+    ctx.translate(portrait ? 86 : 14, 932);
+    ctx.rotate(portrait ? .015 : .074);
+    ctx.drawImage(skis, -skiWidth / 2, -skiHeight * .82, skiWidth, skiHeight);
     ctx.restore();
     return { x, y, unit };
   }
 
+  function sky() {
+    const strip = Math.max(115, w * 115 / mountain.width);
+    for (let y = 0, flip = false; y < h; y += strip, flip = !flip) {
+      ctx.save();
+      ctx.translate(0, flip ? y + strip : y);
+      ctx.scale(1, flip ? -1 : 1);
+      ctx.drawImage(mountain, 0, 0, w * 115 / strip, 115, 0, 0, w, strip + .5);
+      ctx.restore();
+    }
+  }
+
   function piste(t: number) {
-    const finish = ease(.68, 1, t);
-    const headroom = mix(.315, portrait ? .365 : .435, finish);
+    // One continuous approach from the jump to the summit.
+    const climb = ease(.55, 1, t);
+    const rise = ease(.55, .8, t);
+    const finish = ease(.73, 1, t);
+    const headroom = mix(.315, portrait ? .34 : .36, climb);
     const span = Math.min(w, h * 1.85);
-    const bend = Math.sin(t * Math.PI * 2);
+    const bend = Math.sin(t * Math.PI * 2) * (1 - rise);
     const center = w / 2 + span * .065 * bend;
-    landscape(center - dx * 3 + w * (portrait ? .23 : .055) * finish, h * headroom, 1 + t * .16);
+    const peak = center + w * (portrait ? .27 : .075) * climb - dx * 3;
+    if (flight && !reduce.matches) {
+      sky();
+      flight(climb, w, h, peak / w, headroom, t);
+      ctx.drawImage(flightCanvas, 0, 0, w, h);
+    } else {
+      landscape(peak, h * headroom, 1 + t * .16 + climb * .48);
+    }
 
     // Perspective along the run. A row leaves the view when even its
     // innermost trees have gone past the edges of the camera.
@@ -137,14 +157,26 @@ export async function start() {
         h * (.49 - .38 * liftScale), span * .17 * liftScale, -.52);
     }
 
-    snow(h * (.69 - .077 * finish), span * (.11 * bend + .04), 1.35 + t * .2);
-    // Reveal the phone over the last rise after the jumper passes.
-    if (t > .72) {
+    // Slide the full snowfield past the camera so the tracks keep their
+    // proportions as the last sliver of foreground leaves the frame.
+    if (rise < 1) {
+      ctx.save();
+      ctx.translate(0, rise * .46 * h);
+      snow(h * .69, span * (.11 * bend + .04), 1.35 + t * .2);
+      ctx.restore();
+    }
+    // The handset and the summit snowbank enter together as the camera settles.
+    if (finish > 0) {
+      const shift = (1 - finish) * h * .46;
+      ctx.save();
+      ctx.translate(0, shift);
+      snow(h * .613, span * (portrait ? 0 : .21), 1.55);
+      ctx.restore();
       const base = portrait ? Math.min(h * .765, h - 150) : h * .91;
-      const height = Math.max(0, portrait ? base - h * .22 : h * .86) * ease(.72, .82, t) / (1 + (3.25 - travel) * 2.55);
+      const height = Math.max(0, portrait ? base - h * .22 : h * .86) * finish;
       const width = height * phone.width / phone.height;
-      const floor = mix(h * .7, base, finish);
-      const x = center + (portrait ? 0 : w * .225 * finish) - dx * 8;
+      const floor = base + shift;
+      const x = center + (portrait ? 0 : w * .225) - dx * 8;
       ctx.drawImage(phone, x - width / 2, floor - height, width, height);
 
       // Keep the call link on the handset as it approaches, excluding the aerial.
@@ -154,13 +186,13 @@ export async function start() {
       ring.style.height = height * .69 + 'px';
     }
 
-    for (let row = 3; row >= 0; row--) {
+    for (let row = 3; row >= 0 && rise < 1; row--) {
       const z = .86 + row * .71 - travel;
       if (z < .054) continue;
       const scale = 1 / z;
       const width = Math.max(w, h * 1.05) * 1.8 * scale;
       const x = w / 2 + (Math.sin(row * 2.5) * .025 - bend * .05) * span - dx * 9;
-      forest(x, h * (.703 + .14 * scale), width);
+      forest(x, h * (.703 + .14 * scale) + rise * (h * .35 + width / 3), width);
     }
 
     // A ballistic arc in the skier's plane, projected as the camera passes underneath.
@@ -168,7 +200,7 @@ export async function start() {
       const u = (t - .24) / .58;
       const size = Math.min(w, h) * .48 / (1.12 - u);
       ctx.save();
-      const exit = ease(.59, 1, u) * size * .68;
+      const exit = ease(.58, .83, u) * size * .84;
       ctx.translate(mix(-w * .32, w * 1.28, u) + exit, h * (.82 - 1.76 * u * (1 - u)));
       ctx.rotate(.52 - Math.sin(u * Math.PI) * .46 + .33 * ease(.5, .82, u));
       ctx.drawImage(skier, -size / 2, -size / 3, size, size / 1.5);
@@ -185,6 +217,9 @@ export async function start() {
     const still = reduce.matches;
     const intro = still ? (p < .32 ? 0 : 1) : clamp(p / .415);
     const run = still ? (p < .69 ? .53 : 1) : clamp((p - .29) / .71);
+    const credit = flight && !still ? ease(.73, .9, run) : 0;
+    show(source, credit);
+    if (!credit) source.open = false;
     if (intro < 1) {
       const { x, y, unit } = office(intro);
       if (intro > .48) {
@@ -211,7 +246,7 @@ export async function start() {
     if (!still) title.style.transform = `translate(${-intro * w * .36 - dx * 10}px, ${-dy * 8}px) rotate(-5deg) scale(${1 + intro})`;
     else title.style.transform = '';
     show(cue, 1 - ease(0, .1, intro));
-    show(contactLink, 1 - ease(.76, .82, run));
+    show(contactLink, 1 - ease(.7, .8, run));
     show(contact, ease(.82, .955, run));
     show(back, ease(.93, 1, run));
     meter.style.transform = `scaleX(${p})`;
@@ -237,7 +272,7 @@ export async function start() {
   function resize() {
     w = stage.clientWidth;
     h = stage.clientHeight;
-    length = Math.max(1, main.offsetHeight - h);
+    length = Math.max(1, main.offsetHeight - innerHeight);
     portrait = w <= h;
     const ratio = Math.min(devicePixelRatio, 2, Math.sqrt(3600000 / (w * h)));
     canvas.width = Math.round(w * ratio);
@@ -258,9 +293,20 @@ export async function start() {
     resize();
   });
   new ResizeObserver(resize).observe(stage);
+  addEventListener('resize', resize);
   // Fragment navigation can finish before the scene images have decoded.
   if (location.hash === '#kontakt' || location.hash === '#inn') {
     document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' });
   }
   resize();
+
+  function setFlight(draw: Flight) {
+    flight = draw;
+    request();
+  }
+  flightCanvas.addEventListener('webglcontextlost', () => setFlight(null));
+  if (!reduce.matches) {
+    import('./matterhornFlight').then(({ prepareFlight }) => prepareFlight(flightCanvas, mountain))
+      .then(setFlight).catch(error => console.warn('Matterhorn flight unavailable', error));
+  }
 }

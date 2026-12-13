@@ -2,6 +2,7 @@
 import '@fontsource-variable/archivo/standard.css';
 import '@fontsource-variable/archivo/standard-italic.css';
 import { contact } from '../../data/contact';
+import { swisstopoCredit, copernicusCredit } from '../../data/photoCredit';
 import { HTML_LANG, LANGS, langFromUrl, path, t } from '../../i18n';
 
 const phone = contact.find(c => c.key === 'phone')!;
@@ -43,6 +44,11 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
     <main id="start" class="loading">
       <div class="stage">
         <canvas aria-hidden="true"></canvas>
+        <details class="source">
+          <summary>Matterhorn · 4 478 m</summary>
+          <a href={swisstopoCredit.source} target="_blank" rel="noopener noreferrer">{swisstopoCredit.author} · {swisstopoCredit.kind?.[lang]}</a>
+          <a href={copernicusCredit.source} target="_blank" rel="noopener noreferrer">{copernicusCredit.text}</a>
+        </details>
         <a class="contact" href="#kontakt">{nav.cta}</a>
         <h1>Alex<br />Monkey<br />Business</h1>
         <a class="cue" href="#inn">
@@ -55,12 +61,20 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
           <h2>{nav.cta}</h2>
           <a class="ring" href={phone.href} aria-label={english ? `Call Alexander Samnøy at ${phone.value}` : `Ring Alexander Samnøy på ${phone.value}`}></a>
           <div class="links">
-            <a href={phone.href}>{phone.value}</a>
-            <a href={email.href}>{email.value}</a>
-          </div>
-          <div class="social">
-            <a href={linkedin.href} target="_blank" rel="noopener noreferrer me">LinkedIn ↗</a>
-            <a href={x.href} target="_blank" rel="noopener noreferrer me">X ↗</a>
+            <a href={phone.href}>
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 3h4l2 5-2.5 2.5a15 15 0 0 0 6 6L16 14l5 2v4a2 2 0 0 1-2.2 2A20 20 0 0 1 2 5.2 2 2 0 0 1 4 3Z"/></svg>
+              {phone.value}
+            </a>
+            <a href={email.href}>
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="2" y="4.5" width="20" height="15" rx="2"/><path d="m3 6 9 7 9-7"/></svg>
+              {email.value}
+            </a>
+            <a class="profile" href={linkedin.href} target="_blank" rel="noopener noreferrer me" aria-label="LinkedIn" title="LinkedIn">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M3 1h18a2 2 0 0 1 2 2v18a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2Zm1.5 8h3.2v10H4.5ZM6.1 4a1.85 1.85 0 1 0 0 3.7 1.85 1.85 0 1 0 0-3.7Zm4 5h3v1.4c1.5-2.5 6.5-2.5 6.5 2.6v6h-3.2v-5.3c0-3-3.1-3-3.1 0V19h-3.2Z"/></svg>
+            </a>
+            <a class="profile" href={x.href} target="_blank" rel="noopener noreferrer me" aria-label="X · @AlexSamnoy" title="X · @AlexSamnoy">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M2 2h6.4l5 6.9L19.3 2H22l-7.4 8.6L22.8 22h-6.4l-5.5-7.6L4.3 22H1.6l8.1-9.3Zm3.7 2L17.4 20h1.8L7.4 4Z"/></svg>
+            </a>
           </div>
         </section>
         <a class="back" href="#start">↑ {english ? 'Back to top' : 'Til start'}</a>
@@ -80,6 +94,7 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
   * { box-sizing: border-box; }
   html {
     background: #063598;
+    overscroll-behavior-y: none;
     color: #fff4dc;
     font: 650 clamp(15px, 1.15vw, 22px) 'Archivo Variable', sans-serif;
     letter-spacing: -.025em;
@@ -89,19 +104,30 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
   }
   body, h1, h2 { margin: 0; }
   main { position: relative; }
-  main.ready { height: 690svh; }
-  #inn, #kontakt { position: absolute; top: 41%; }
+  main.ready { height: 525svh; }
+  #inn, #kontakt { position: absolute; top: 201svh; }
   #kontakt { top: auto; bottom: 0; }
   .stage {
-    position: sticky;
-    top: 0;
-    height: 100dvh;
+    position: fixed;
+    inset: 0;
     overflow: hidden;
     isolation: isolate;
     background: url('/assets/fri/summit.webp') center / cover;
   }
   canvas, section { position: absolute; inset: 0; width: 100%; height: 100%; }
   canvas { z-index: -1; }
+  .source {
+    position: absolute; top: 2%; left: var(--pad); z-index: 1;
+    max-width: min(340px, 88vw); color: #fff4dc; visibility: hidden;
+    font-size: 13px; font-weight: 500; line-height: 1.45;
+  }
+  .source summary {
+    cursor: pointer; line-height: 44px; list-style: none; font-style: italic;
+    font-size: 16px; font-weight: 800; text-shadow: 0 1px 3px #07153c, 0 1px 9px #07153c;
+  }
+  .source summary::-webkit-details-marker { display: none; }
+  .source summary::after { content: ' ⓘ'; font-style: normal; font-weight: 500; }
+  .source[open] { padding: 0 14px 12px; background: #081f54ef; }
   a {
     display: inline-flex;
     align-items: center;
@@ -133,16 +159,15 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
     text-shadow: 0 .025em 0 #112560;
     pointer-events: none;
   }
-  h1 { left: var(--pad); top: 23%; font-size: min(8.5vw, 15.5svh); }
-  .cue, .back, .social {
+  h1 { left: var(--pad); top: 23%; font-size: min(8.2vw, 15.5svh); }
+  .cue, .back {
     position: absolute;
     bottom: clamp(22px, 5svh, 80px);
     left: var(--pad);
     color: var(--ink);
     font-weight: 750;
   }
-  .social { display: flex; left: calc(var(--pad) + 10em); gap: 1.4em; }
-  .social a { min-width: 44px; }
+  .back { font-size: .9em; font-weight: 550; bottom: 2%; }
   .cue svg { height: 1.35em; }
   .back, .ready section { visibility: hidden; }
   @media (scripting: enabled) {
@@ -164,43 +189,59 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
   }
   .links {
     position: absolute;
-    bottom: 17%;
+    bottom: max(12%, 54px);
     left: var(--pad);
-    display: flex;
-    gap: 1.6em;
+    display: grid;
+    width: max-content;
+    grid-template-columns: max-content 44px 44px;
+    grid-template-rows: repeat(2, auto);
+    grid-auto-flow: column;
     white-space: nowrap;
     color: var(--ink);
-    font-size: 1.15em;
-    font-weight: 750;
+    font-size: clamp(15px, 1.42vw, 24px);
+    font-weight: 650;
+    text-shadow: 0 1px 4px #fff5df;
   }
+  .links a { width: fit-content; min-width: 44px; gap: .65em; }
+  .links svg { width: 1.08em; height: 1.08em; }
+  .links a:not(.profile) { margin-right: clamp(14px, 3vw, 55px); }
+  .links .profile { grid-row: span 2; align-self: center; justify-content: center; }
+  .profile svg { width: 1.35em; height: 1.35em; }
+  .links a:hover { color: #b32a09; }
   .meter { position: absolute; inset: auto 0 0; height: 4px; pointer-events: none; }
   i { display: block; height: 100%; background: #ff501c; transform-origin: left; transform: scaleX(0); }
   main:not(.ready) :is(.cue,h2,.ring,canvas,.contact) { display: none; }
-  main:not(.ready) :is(.links,.social) { background: #fff4dc; padding: 0 1.2em; }
+  main:not(.ready) .links { background: #fff4dc; padding: 0 .5em; }
   @media (max-aspect-ratio: 1/1) {
+    .source { top: 0; }
+    .source summary { font-size: 13px; }
     h1 { top: max(16%, 81px); font-size: min(17vw, 10svh); }
-    h2 { top: 9%; left: 0; width: 100%; text-align: center; transform-origin: center; font-size: min(19vw, 13svh); }
+    h2 { top: 9%; left: 0; width: 100%; text-align: center; transform-origin: center; font-size: min(18vw, 13svh); word-spacing: .14em; }
     :lang(en) h2 { font-size: min(15vw, 12svh); }
-    .links { bottom: max(8%, 52px); left: 50%; transform: translateX(-50%); flex-direction: column; align-items: center; gap: 0; }
-    .social { bottom: 2%; left: auto; right: var(--pad); }
-    .back { bottom: 2%; }
+    .links { bottom: max(8%, 52px); left: 50%; transform: translateX(-50%); font-size: clamp(13px, 3.85vw, 19px); }
+    .back { left: 50%; transform: translateX(-50%); bottom: 1%; }
     .cue { bottom: 2%; }
   }
   @media (max-height: 500px) and (orientation: landscape) {
     .contact { top: 4px; }
-    .cue, .back, .social { bottom: 1%; font-size: 14px; }
+    .cue, .back { bottom: 1%; font-size: 14px; }
+    .links { bottom: 13%; }
+    .links a { min-height: 9svh; }
   }
   @media (max-width: 900px) and (orientation: landscape) {
-    .links { font-size: 13px; gap: 1em; }
+    .links { font-size: clamp(12px, 1.9vw, 15px); }
   }
   @media (max-width: 650px) and (orientation: landscape) and (max-aspect-ratio: 3/2) {
-    .links { flex-direction: column; gap: 0; bottom: 13%; }
+    .links { font-size: 12px; }
+    .links a:not(.profile) { margin-right: 4px; }
   }
-  @media (max-width: 365px) {
-    .links { font-size: 15px; }
+  @media (max-width: 350px) {
+    .links a:not(.profile) svg { display: none; }
+    .links a:not(.profile) { margin-right: 8px; }
   }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     main.ready { height: 300svh; }
+    #inn { top: 100svh; }
   }
 </style>
