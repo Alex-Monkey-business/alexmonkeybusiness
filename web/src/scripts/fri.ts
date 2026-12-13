@@ -10,6 +10,7 @@ function ease(from: number, to: number, value: number) {
 export async function start() {
   const main = document.querySelector('main')!;
   const stage = main.querySelector<HTMLElement>('.stage')!;
+  const controls = main.querySelector<HTMLElement>('.controls')!;
   const canvas = main.querySelector('canvas')!;
   const ctx = canvas.getContext('2d', { alpha: false })!;
   if (!ctx) return;
@@ -23,6 +24,7 @@ export async function start() {
   const source = main.querySelector<HTMLDetailsElement>('.source')!;
   type Flight = Awaited<ReturnType<typeof import('./matterhornFlight').prepareFlight>>;
   let flight: Flight = null;
+  let pendingFlight: Flight = null;
   const ring = contact.querySelector<HTMLElement>('.ring')!;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const load = async (name: string) => {
@@ -36,33 +38,47 @@ export async function start() {
   );
   main.classList.add('ready');
 
-  let w = 0, h = 0, length = 0, portrait = false;
+  let w = 0, h = 0, length = 0, portrait = false, openingHeight = 0;
   let position = 0, mouseX = 0, mouseY = 0, dx = 0, dy = 0;
   let frame = 0, last = 0;
 
-  // The summit is at (51.7%, 16.6%) in the painting. Frame it separately
-  // from the snow, leaving more open sky above the title on tall screens.
+  // Use a single clear area to the left of the summit for the entire sky.
+  // Feather the painting's top edge once, so tall crops need no tiled strips.
+  const backdrop = document.createElement('canvas');
+  backdrop.width = mountain.naturalWidth;
+  backdrop.height = mountain.naturalHeight;
+  const layer = backdrop.getContext('2d')!;
+  layer.drawImage(mountain, 0, 0);
+  const feather = layer.createLinearGradient(0, 0, 0, 148);
+  feather.addColorStop(0, '#000');
+  feather.addColorStop(1, '#0000');
+  layer.globalCompositeOperation = 'destination-out';
+  layer.fillStyle = feather;
+  layer.fillRect(0, 0, backdrop.width, 148);
+
+  function sky() {
+    ctx.drawImage(mountain, 4, 4, 500, 500, 0, 0, w, h);
+  }
+
   function landscape(peakX: number, peakY: number, zoom: number) {
     const width = Math.max(w * 1.12, h * 1.26, peakX / .517, (w - peakX) / .483) * zoom;
     const left = peakX - width * .517;
     const height = Math.max((h - peakY) / .834, Math.min(h * 1.24, width * .56));
     const top = peakY - height * .166;
-    const cut = top > 0 ? 118 : 0;
-    const y = top + height * cut / 941;
-    if (cut) ctx.drawImage(mountain, 0, 0, 1672, cut, left, 0, width, y + 1);
-    ctx.drawImage(mountain, 0, cut, 1672, 941 - cut, left, y, width, height + top - y);
+    sky();
+    ctx.drawImage(backdrop, left, top, width, height);
   }
 
   // Carry the snowfield at the foot of the painting over the rocky
   // foreground. The tracks sweep sideways as the route turns.
-  function snow(ridge: number, offset: number, zoom: number) {
+  function snow(ridge: number, offset: number, zoom: number, margin = 0) {
     const width = Math.max(w, h * 1.55) * zoom;
     ctx.save();
     ctx.beginPath();
-    ctx.moveTo(0, ridge + .032 * h);
-    ctx.bezierCurveTo(.25 * w, ridge - .03 * h, .62 * w, ridge + .04 * h, w, ridge - .045 * h);
-    ctx.lineTo(w, h);
-    ctx.lineTo(0, h);
+    ctx.moveTo(-margin, ridge + .032 * h);
+    ctx.bezierCurveTo(.25 * w, ridge - .03 * h, .62 * w, ridge + .04 * h, w + margin, ridge - .045 * h);
+    ctx.lineTo(w + margin, h);
+    ctx.lineTo(-margin, h);
     ctx.clip();
     ctx.drawImage(mountain, 420, 782, 1240, 159, (w - width) / 2 + offset, ridge - h * .05,
       width, h * 1.05 - ridge);
@@ -74,10 +90,10 @@ export async function start() {
     ctx.drawImage(trees, x - width * .52, floor - height * .97, width, height);
   }
 
-  function lift(x: number, y: number, size: number, slope: number) {
+  function lift(x: number, y: number, size: number, slope: number, margin = 0) {
     ctx.beginPath();
-    ctx.moveTo(0, y - x * slope);
-    ctx.lineTo(w, y + (w - x) * slope);
+    ctx.moveTo(-margin, y - (x + margin) * slope);
+    ctx.lineTo(w + margin, y + (w + margin - x) * slope);
     ctx.strokeStyle = '#142246';
     ctx.lineWidth = Math.max(1, size * .012);
     ctx.stroke();
@@ -88,7 +104,7 @@ export async function start() {
     const width = portrait ? Math.min(w * .92, h * .73) : Math.min(w * .53, h * 1.02);
     const height = width / 1.5;
     const left = portrait ? (w - width) / 2 + width * .03 : w * .98 - width;
-    const top = h * (portrait ? .893 : .959) - height;
+    const top = openingHeight * (portrait ? .893 : .959) - height;
     // Pixel coordinates of the blue glass in the original 1536 × 1024 art.
     const glass = width / 1536;
     const zoom = Math.pow(Math.max(w / (glass * 180), h / (glass * 158)), t);
@@ -96,12 +112,12 @@ export async function start() {
     const x = mix(left + glass * 602 - dx * 14, w / 2, pan);
     const y = mix(top + glass * 204 - dy * 10, h / 2, pan);
     const unit = glass * zoom;
-    landscape(w * (portrait ? .76 : .554) - dx * 2, h * (portrait ? .356 : .197), 1 + .16 * t);
+    landscape(w * (portrait ? .76 : .554) - dx * 2, openingHeight * (portrait ? .356 : .197), 1 + .16 * t);
     const span = Math.min(w, h * 1.86);
     lift(w * (portrait ? .87 : .726) + span * t * .38 - dx * 4,
       h * (portrait ? .13 : .04) + t * h * .09, span * (portrait ? .17 : .085) * (1 + t), .72);
-    snow(h * .76, -w * .08, 1.22);
-    forest(w * .51 - dx * 6, h * (.811 + .1 * t), Math.max(w * 1.22, h * 1.25) * (1 + .55 * t));
+    snow(openingHeight * .76, -w * .08, 1.22);
+    forest(w * .51 - dx * 6, openingHeight * (.811 + .1 * t), Math.max(w * 1.22, openingHeight * 1.25) * (1 + .55 * t));
 
     ctx.save();
     ctx.translate(x, y);
@@ -119,42 +135,36 @@ export async function start() {
     return { x, y, unit };
   }
 
-  function sky() {
-    const strip = Math.max(115, w * 115 / mountain.width);
-    for (let y = 0, flip = false; y < h; y += strip, flip = !flip) {
-      ctx.save();
-      ctx.translate(0, flip ? y + strip : y);
-      ctx.scale(1, flip ? -1 : 1);
-      ctx.drawImage(mountain, 0, 0, w * 115 / strip, 115, 0, 0, w, strip + .5);
-      ctx.restore();
-    }
-  }
-
-  function piste(t: number) {
+  function piste(t: number, aperture = 1) {
     // One continuous approach from the jump to the summit.
     const climb = ease(.55, 1, t);
     const rise = ease(.55, .8, t);
     const finish = ease(.73, 1, t);
-    const headroom = mix(.315, portrait ? .34 : .36, climb);
+    const headroom = mix(.5, mix(.315, portrait ? .34 : .36, climb), aperture);
     const span = Math.min(w, h * 1.85);
     const bend = Math.sin(t * Math.PI * 2) * (1 - rise);
     const center = w / 2 + span * .065 * bend;
     const peak = center + w * (portrait ? .27 : .075) * climb - dx * 3;
     if (flight && !reduce.matches) {
       sky();
-      flight(climb, w, h, peak / w, headroom, t);
+      flight(climb, w, h, peak / w, headroom, t, aperture);
       ctx.drawImage(flightCanvas, 0, 0, w, h);
     } else {
-      landscape(peak, h * headroom, 1 + t * .16 + climb * .48);
+      landscape(peak, h * headroom, Math.max(.6, aperture) + t * .16 + climb * .48);
     }
 
+    ctx.save();
+    ctx.translate(w / 2, h / 2);
+    ctx.scale(aperture, aperture);
+    ctx.translate(-w / 2, -h / 2);
+    const margin = (w / aperture - w) / 2;
     // Perspective along the run. A row leaves the view when even its
     // innermost trees have gone past the edges of the camera.
     const travel = t * 3.25;
     const liftScale = 1 / Math.max(.08, 1.64 - travel);
     if (travel < 1.64) {
       lift(w / 2 - span * .21 * liftScale - dx * 10,
-        h * (.49 - .38 * liftScale), span * .17 * liftScale, -.52);
+        h * (.49 - .38 * liftScale), span * .17 * liftScale, -.52, margin);
     }
 
     // Slide the full snowfield past the camera so the tracks keep their
@@ -162,7 +172,7 @@ export async function start() {
     if (rise < 1) {
       ctx.save();
       ctx.translate(0, rise * .46 * h);
-      snow(h * .69, span * (.11 * bend + .04), 1.35 + t * .2);
+      snow(h * .69, span * (.11 * bend + .04), 1.35 + t * .2, margin);
       ctx.restore();
     }
     // The handset and the summit snowbank enter together as the camera settles.
@@ -172,8 +182,9 @@ export async function start() {
       ctx.translate(0, shift);
       snow(h * .613, span * (portrait ? 0 : .21), 1.55);
       ctx.restore();
-      const base = portrait ? Math.min(h * .765, h - 150) : h * .91;
-      const height = Math.max(0, portrait ? base - h * .22 : h * .86) * finish;
+      const visible = controls.clientHeight;
+      const base = portrait ? Math.min(visible * .765, visible - 150) : visible * .91;
+      const height = Math.max(0, portrait ? base - visible * .22 : visible * .86) * finish;
       const width = height * phone.width / phone.height;
       const floor = base + shift;
       const x = center + (portrait ? 0 : w * .225) - dx * 8;
@@ -206,6 +217,7 @@ export async function start() {
       ctx.drawImage(skier, -size / 2, -size / 3, size, size / 1.5);
       ctx.restore();
     }
+    ctx.restore();
   }
 
   function show(el: HTMLElement, opacity: number) {
@@ -217,6 +229,12 @@ export async function start() {
     const still = reduce.matches;
     const intro = still ? (p < .32 ? 0 : 1) : clamp(p / .415);
     const run = still ? (p < .69 ? .53 : 1) : clamp((p - .29) / .71);
+    // A slow connection can finish the terrain download mid-zoom. Only
+    // switch renderers while the glass still hides the mountain.
+    if (pendingFlight && intro <= .48) {
+      flight = pendingFlight;
+      pendingFlight = null;
+    }
     const credit = flight && !still ? ease(.73, .9, run) : 0;
     show(source, credit);
     if (!credit) source.open = false;
@@ -225,15 +243,30 @@ export async function start() {
       if (intro > .48) {
         ctx.save();
         ctx.beginPath();
-        ctx.roundRect(x - 96 * unit, y - 85 * unit, 192 * unit, 170 * unit, 18 * unit);
+        // Follow the curved, slightly slanted glass, including the blue
+        // pixels along its lower edge. Coordinates are in the desk artwork.
+        ctx.translate(x, y);
+        ctx.scale(unit, unit);
+        ctx.moveTo(-98, -60);
+        ctx.quadraticCurveTo(-98, -89, -66, -89);
+        ctx.bezierCurveTo(-22, -90, 44, -86, 79, -79);
+        ctx.quadraticCurveTo(96, -76, 96, -53);
+        ctx.bezierCurveTo(99, -12, 101, 46, 97, 68);
+        ctx.quadraticCurveTo(96, 82, 80, 83);
+        ctx.bezierCurveTo(52, 87, -31, 92, -82, 88);
+        ctx.quadraticCurveTo(-99, 86, -99, 68);
+        ctx.closePath();
         ctx.clip();
-        // Render the second scene inside the monitor before taking over the frame.
-        const scale = Math.min(1, Math.max(192 * unit / w, 170 * unit / h));
-        ctx.translate(x - w * scale / 2, y - h * scale / 2);
+        // In portrait, the glass fills the width long before its top and
+        // bottom leave the screen. Keep approaching until it fills both.
+        const scale = Math.min(1, Math.max(204 * unit / w, 184 * unit / h));
+        const aperture = Math.min(1, 184 * unit / (h * scale));
+        ctx.scale(1 / unit, 1 / unit);
+        ctx.translate(-w * scale / 2, -h * scale / 2);
         ctx.scale(scale, scale);
-        piste(run);
-        if (intro < .82) {
-          ctx.globalAlpha = 1 - ease(.48, .82, intro);
+        piste(run, portrait ? aperture : 1);
+        if (intro < .76) {
+          ctx.globalAlpha = 1 - ease(.48, .76, intro);
           const size = unit / scale;
           ctx.drawImage(desk, w / 2 - 602 * size, h / 2 - 204 * size, 1536 * size, 1024 * size);
         }
@@ -270,10 +303,17 @@ export async function start() {
     if (!frame) frame = requestAnimationFrame(tick);
   }
   function resize() {
-    w = stage.clientWidth;
-    h = stage.clientHeight;
-    length = Math.max(1, main.offsetHeight - innerHeight);
-    portrait = w <= h;
+    const changed = w !== canvas.clientWidth || h !== canvas.clientHeight ||
+      openingHeight !== stage.clientHeight;
+    w = canvas.clientWidth;
+    h = canvas.clientHeight;
+    length = Math.max(1, main.offsetHeight - controls.clientHeight);
+    if (!changed) {
+      request();
+      return;
+    }
+    openingHeight = stage.clientHeight;
+    portrait = w <= openingHeight;
     const ratio = Math.min(devicePixelRatio, 2, Math.sqrt(3600000 / (w * h)));
     canvas.width = Math.round(w * ratio);
     canvas.height = Math.round(h * ratio);
@@ -292,7 +332,10 @@ export async function start() {
     dx = dy = mouseX = mouseY = 0;
     resize();
   });
-  new ResizeObserver(resize).observe(stage);
+  const sizes = new ResizeObserver(resize);
+  sizes.observe(stage);
+  sizes.observe(controls);
+  sizes.observe(canvas);
   addEventListener('resize', resize);
   // Fragment navigation can finish before the scene images have decoded.
   if (location.hash === '#kontakt' || location.hash === '#inn') {
@@ -300,13 +343,13 @@ export async function start() {
   }
   resize();
 
-  function setFlight(draw: Flight) {
-    flight = draw;
+  flightCanvas.addEventListener('webglcontextlost', () => {
+    flight = pendingFlight = null;
     request();
-  }
-  flightCanvas.addEventListener('webglcontextlost', () => setFlight(null));
+  });
   if (!reduce.matches) {
     import('./matterhornFlight').then(({ prepareFlight }) => prepareFlight(flightCanvas, mountain))
-      .then(setFlight).catch(error => console.warn('Matterhorn flight unavailable', error));
+      .then(draw => { pendingFlight = draw; request(); })
+      .catch(error => console.warn('Matterhorn flight unavailable', error));
   }
 }

@@ -144,7 +144,7 @@ export async function prepareFlight(canvas: HTMLCanvasElement, poster: HTMLImage
   gl.uniform1f(uniform('grid'),n);
   gl.enable(gl.DEPTH_TEST);
 
-  return (t: number, width: number, height: number, x: number, y: number, run: number) => {
+  return (t: number, width: number, height: number, x: number, y: number, run: number, aperture: number) => {
     const scale = Math.min(devicePixelRatio, 1.5, Math.sqrt(1800000 / (width * height)));
     const w = Math.round(width * scale), h = Math.round(height * scale);
     if (canvas.width !== w || canvas.height !== h) {
@@ -158,7 +158,7 @@ export async function prepareFlight(canvas: HTMLCanvasElement, poster: HTMLImage
     const radius = (6800 - 1500*run) * (1-t) + 1470*t;
     const altitude = 3040 + 1250*t;
     const down = Math.atan2(altitude - 4478, radius);
-    const focal = (3.55 - 1.15*t) * Math.min(1, Math.sqrt(w/h));
+    const focal = (3.55 - 1.15*t) * Math.min(1, Math.sqrt(w/h)) * aperture;
     gl.uniform2f(summit, 2*x-1, 1-2*y);
     gl.uniform3f(eye, radius*east, radius*north, altitude);
     gl.uniform3f(right, -north, east, 0);
