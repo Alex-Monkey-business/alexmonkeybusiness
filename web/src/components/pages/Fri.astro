@@ -2,6 +2,7 @@
 import '@fontsource-variable/archivo/standard.css';
 import '@fontsource-variable/archivo/standard-italic.css';
 import { contact } from '../../data/contact';
+import DeskDetails from '../DeskDetails.astro';
 import { HTML_LANG, LANGS, langFromUrl, path, t } from '../../i18n';
 
 const phone = contact.find(c => c.key === 'phone')!;
@@ -44,6 +45,7 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
     <main id="start" class="loading">
       <div class="stage">
         <canvas aria-hidden="true"></canvas>
+        <DeskDetails />
       </div>
       <div class="controls">
         <a class="contact" href="#kontakt">{nav.cta}</a>
@@ -99,7 +101,6 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
           </svg>
           {english ? 'Back to top' : 'Til start'}
         </a>
-        <div class="meter" aria-hidden="true"><i></i></div>
       </div>
       <div id="inn"></div>
       <div id="kontakt"></div>
@@ -318,8 +319,6 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
   .details::before { content: ''; background: #e84913; width: .3em; height: .3em; border-radius: 50%; }
   .details a:first-child { order: -1; font-variant-numeric: tabular-nums; }
   .details a:hover { color: #a82506; }
-  .meter { position: absolute; inset: auto 0 0; height: 4px; pointer-events: none; }
-  i { display: block; height: 100%; background: #ff501c; transform-origin: left; transform: scaleX(0); }
   main:not(.ready) :is(.cue,h2,.ring,canvas,.contact) { display: none; }
   @media (max-aspect-ratio: 1/1) {
     h1 { top: max(16svh, 81px); font-size: min(17vw, 10svh); }

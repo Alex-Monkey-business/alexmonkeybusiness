@@ -15,7 +15,7 @@ export async function start() {
   const ctx = canvas.getContext('2d', { alpha: false })!;
   if (!ctx) return;
   const title = main.querySelector('h1')!;
-  const meter = main.querySelector('i')!;
+  const details = stage.querySelector<SVGSVGElement>('.desk-details')!;
   const cue = main.querySelector<HTMLElement>('.cue')!;
   const back = main.querySelector<HTMLElement>('.back')!;
   const contact = main.querySelector('section')!;
@@ -248,8 +248,17 @@ export async function start() {
     const still = reduce.matches;
     const intro = still ? (p < .32 ? 0 : 1) : clamp(p / .415);
     const run = still ? (p < .69 ? .53 : 1) : clamp((p - .29) / .71);
+    const atDesk = !still && intro < .48;
+    details.classList.toggle('active', atDesk);
     if (intro < 1) {
       const { x, y, unit } = office(intro);
+      if (atDesk) {
+        // Match the SVG crop to the monitor centre (602, 204). Fade back
+        // to the original pixels before the view through the glass opens.
+        details.style.transform = `translate(${x - 122 * unit}px, ${y - 204 * unit}px) scale(${unit})`;
+        details.style.setProperty('--steam', String(1 - ease(.09, .25, intro)));
+        details.style.setProperty('--alert', String(ease(.075, .15, intro) * (1 - ease(.39, .48, intro))));
+      }
       if (intro > .48) {
         ctx.save();
         ctx.beginPath();
@@ -295,7 +304,6 @@ export async function start() {
     if (still || run < .9) contact.classList.remove('landed');
     else if (run >= .985) contact.classList.add('landed');
     show(back, ease(.93, 1, run));
-    meter.style.transform = `scaleX(${p})`;
   }
 
   function tick(now: number) {
