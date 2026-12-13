@@ -202,18 +202,18 @@ export async function start() {
       snow(h * .613, span * (portrait ? 0 : .21), 1.55);
       ctx.restore();
       const visible = controls.clientHeight;
-      const base = portrait ? Math.min(visible * .765, visible - 150) : visible * .91;
+      const base = portrait ? Math.min(visible * .752, visible - 164) : visible * .91;
       const height = Math.max(0, portrait ? base - visible * .22 : visible * .86) * finish;
       const width = height * phone.width / phone.height;
       const floor = base + shift;
       const x = center + (portrait ? 0 : w * .225) - dx * 8;
       ctx.drawImage(phone, x - width / 2, floor - height, width, height);
 
-      // Keep the call link on the handset as it approaches, excluding the aerial.
-      ring.style.left = x + 'px';
-      ring.style.top = (floor - height * .75) + 'px';
-      ring.style.width = width * .5 + 'px';
-      ring.style.height = height * .69 + 'px';
+      // Keep the keypad lights and the call target registered to the illustration.
+      ring.style.left = (x - width / 2) + 'px';
+      ring.style.top = (floor - height) + 'px';
+      ring.style.width = width + 'px';
+      ring.style.height = height + 'px';
     }
 
     for (let row = 3; row >= 0 && rise < 1; row--) {
@@ -291,6 +291,9 @@ export async function start() {
     show(cue, 1 - ease(0, .1, intro));
     show(contactLink, 1 - ease(.7, .8, run));
     show(contact, ease(.82, .955, run));
+    // A small reverse scroll at the end shouldn't ring the phone again.
+    if (still || run < .9) contact.classList.remove('landed');
+    else if (run >= .985) contact.classList.add('landed');
     show(back, ease(.93, 1, run));
     meter.style.transform = `scaleX(${p})`;
   }
