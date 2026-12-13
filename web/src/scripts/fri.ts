@@ -21,12 +21,14 @@ export async function start() {
   const contact = main.querySelector('section')!;
   const contactLink = main.querySelector<HTMLElement>('.contact')!;
   const flightCanvas = document.createElement('canvas');
+  let firstView: HTMLCanvasElement | null = null;
   const source = main.querySelector<HTMLDetailsElement>('.source')!;
   type Flight = Awaited<ReturnType<typeof import('./matterhornFlight').prepareFlight>>;
   let flight: Flight = null;
   let pendingFlight: Flight = null;
   const ring = contact.querySelector<HTMLElement>('.ring')!;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const touch = matchMedia('(pointer: coarse)');
   const load = async (name: string) => {
     const image = new Image();
     image.src = `/assets/fri/${name}.webp`;
@@ -42,8 +44,7 @@ export async function start() {
   let position = 0, mouseX = 0, mouseY = 0, dx = 0, dy = 0;
   let frame = 0, last = 0;
 
-  // Use a single clear area to the left of the summit for the entire sky.
-  // Feather the painting's top edge once, so tall crops need no tiled strips.
+  // Keep the opening poster's paper texture outside the monitor.
   const backdrop = document.createElement('canvas');
   backdrop.width = mountain.naturalWidth;
   backdrop.height = mountain.naturalHeight;
@@ -56,16 +57,33 @@ export async function start() {
   layer.fillStyle = feather;
   layer.fillRect(0, 0, backdrop.width, 148);
 
-  function sky() {
-    ctx.drawImage(mountain, 4, 4, 500, 500, 0, 0, w, h);
-  }
+  // Follow the ridge in the 1672 × 941 poster when terrain data isn't
+  // available. A horizontal crop leaves a seam level with the summit.
+  const ridge = new Path2D(
+    'M0 618L20 615 63 595 106 595 143 589 218 564 241 566 285 547 302 546 322 550 ' +
+    '360 567 420 556 448 535 484 531 521 520 540 486 558 464 580 451 601 431 ' +
+    '648 413 684 393 708 371 740 331 761 302 774 267 806 251 818 240 825 201 ' +
+    '840 173 858 154 867 153 889 163 922 185 967 233 991 272 1011 312 1021 346 ' +
+    '1041 357 1062 381 1092 378 1141 413 1180 427 1223 449 1288 486 1350 474 ' +
+    '1370 476 1416 459 1464 484 1503 493 1554 476 1588 458 1601 465 1625 453 ' +
+    '1672 475V941H0Z'
+  );
 
-  function landscape(peakX: number, peakY: number, zoom: number) {
+  function landscape(peakX: number, peakY: number, zoom: number, inside = false) {
     const width = Math.max(w * 1.12, h * 1.26, peakX / .517, (w - peakX) / .483) * zoom;
     const left = peakX - width * .517;
     const height = Math.max((h - peakY) / .834, Math.min(h * 1.24, width * .56));
     const top = peakY - height * .166;
-    sky();
+    if (inside) {
+      ctx.save();
+      ctx.translate(left, top);
+      ctx.scale(width / mountain.naturalWidth, height / mountain.naturalHeight);
+      ctx.clip(ridge);
+      ctx.drawImage(mountain, 0, 0);
+      ctx.restore();
+      return;
+    }
+    ctx.drawImage(mountain, 4, 4, 500, 500, 0, 0, w, h);
     ctx.drawImage(backdrop, left, top, width, height);
   }
 
@@ -145,12 +163,26 @@ export async function start() {
     const bend = Math.sin(t * Math.PI * 2) * (1 - rise);
     const center = w / 2 + span * .065 * bend;
     const peak = center + w * (portrait ? .27 : .075) * climb - dx * 3;
+    // A constant cobalt field sampled from the poster, independent of the
+    // glass zoom. Only draw terrain below the summit, with a small allowance
+    // for the crest. The lift, trees and skier are drawn on top as usual.
+    ctx.fillStyle = '#052fb0';
+    ctx.fillRect(0, 0, w, h);
     if (flight && !reduce.matches) {
-      sky();
-      flight(climb, w, h, peak / w, headroom, t, aperture);
-      ctx.drawImage(flightCanvas, 0, 0, w, h);
+      const skyline = Math.floor(h * headroom) - 3;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, skyline, w, h - skyline);
+      ctx.clip();
+      if (firstView && t === 0 && dx === 0 && Math.abs(aperture - entryAperture()) < .0001) {
+        ctx.drawImage(firstView, 0, 0, w, h);
+      } else {
+        flight(climb, w, h, peak / w, headroom, t, aperture);
+        ctx.drawImage(flightCanvas, 0, 0, w, h);
+      }
+      ctx.restore();
     } else {
-      landscape(peak, h * headroom, Math.max(.6, aperture) + t * .16 + climb * .48);
+      landscape(peak, h * headroom, Math.max(.6, aperture) + t * .16 + climb * .48, true);
     }
 
     ctx.save();
@@ -225,6 +257,27 @@ export async function start() {
     el.style.visibility = opacity > 0 ? 'visible' : 'hidden';
   }
 
+  function entryAperture() {
+    return portrait ? Math.min(1, 184 * w / (204 * h)) : 1;
+  }
+
+  // While the CRT grows, its initial mountain view is identical for many
+  // frames. Prepare that view before the glass opens, then reuse it until
+  // the camera starts moving. Never force a render in the middle of a swipe.
+  function prepareFirstView() {
+    if (!flight || firstView || reduce.matches || !touch.matches || position > 0) return;
+    const aperture = entryAperture();
+    flight(0, w, h, .5, mix(.5, .315, aperture), 0, aperture);
+    const snapshot = document.createElement('canvas');
+    snapshot.width = flightCanvas.width;
+    snapshot.height = flightCanvas.height;
+    const buffer = snapshot.getContext('2d');
+    if (buffer) {
+      buffer.drawImage(flightCanvas, 0, 0);
+      firstView = snapshot;
+    }
+  }
+
   function paint(p: number) {
     const still = reduce.matches;
     const intro = still ? (p < .32 ? 0 : 1) : clamp(p / .415);
@@ -234,6 +287,10 @@ export async function start() {
     if (pendingFlight && intro <= .48) {
       flight = pendingFlight;
       pendingFlight = null;
+      if (touch.matches) {
+        if ('requestIdleCallback' in window) requestIdleCallback(prepareFirstView);
+        else requestAnimationFrame(prepareFirstView);
+      }
     }
     const credit = flight && !still ? ease(.73, .9, run) : 0;
     show(source, credit);
@@ -288,7 +345,9 @@ export async function start() {
   function tick(now: number) {
     frame = 0;
     const goal = clamp(scrollY / length);
-    const blend = reduce.matches ? 1 : 1 - Math.exp(-Math.min(50, now - last) / 80);
+    // A touch scroll already includes the browser's momentum. Filtering it
+    // again causes the scene to drift after stopping or reversing a swipe.
+    const blend = reduce.matches || touch.matches ? 1 : 1 - Math.exp(-Math.min(50, now - last) / 80);
     last = now;
     position = mix(position, goal, blend);
     dx = mix(dx, mouseX, blend);
@@ -313,6 +372,7 @@ export async function start() {
       return;
     }
     openingHeight = stage.clientHeight;
+    firstView = null;
     portrait = w <= openingHeight;
     const ratio = Math.min(devicePixelRatio, 2, Math.sqrt(3600000 / (w * h)));
     canvas.width = Math.round(w * ratio);
@@ -344,6 +404,7 @@ export async function start() {
   resize();
 
   flightCanvas.addEventListener('webglcontextlost', () => {
+    firstView = null;
     flight = pendingFlight = null;
     request();
   });
