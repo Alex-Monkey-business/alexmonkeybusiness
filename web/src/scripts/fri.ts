@@ -1,3 +1,5 @@
+import { coffeeSteam } from './coffeeSteam';
+
 // A scroll-controlled camera in two spaces. The second view first occupies
 // just the glass of the CRT, then fills the viewport as we approach it.
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
@@ -15,7 +17,8 @@ export async function start() {
   const ctx = canvas.getContext('2d', { alpha: false })!;
   if (!ctx) return;
   const title = main.querySelector('h1')!;
-  const details = stage.querySelector<SVGSVGElement>('.desk-details')!;
+  const details = stage.querySelector<HTMLElement>('.desk-details')!;
+  const steam = coffeeSteam(details.querySelector<HTMLCanvasElement>('.steam')!);
   const cue = main.querySelector<HTMLElement>('.cue')!;
   const back = main.querySelector<HTMLElement>('.back')!;
   const contact = main.querySelector('section')!;
@@ -160,6 +163,117 @@ export async function start() {
     return { x, y, unit };
   }
 
+  // Joint locations in the original 1536 × 1024 illustration. Follow the
+  // trouser seam and the top edge of the skis so the bindings stay rigid.
+  const heel = 'M0 1024V830L519 722L532 716L524 695L506 660L477 632Q426 592 451 537Q468 507 472 469';
+  const tips = 'L966 476L986 464L1005 451L1080 402L1172 331L1200 120H1536V1024Z';
+  const legs = new Path2D(heel + 'Q482 415 531 390C555 339 624 333 667 322' +
+    'C722 309 803 279 829 344C895 301 981 352 976 441' + tips);
+  const pole = new Path2D('M0 457H290L343 527L355 544L290 606V800H0Z');
+  const jacket = new Path2D('M0 0H1536V1024H0Z');
+  // Cut a little inside the coat so the knees don't leave a second outline
+  // behind. The overlap follows the webbing rather than the trouser contour.
+  jacket.addPath(new Path2D(heel + 'Q481 390 593 337L658 322Q711 285 737 289' +
+    'L796 305L832 330L908 320Q980 346 980 441' + tips));
+  jacket.addPath(pole);
+  // Paint the fabric hidden by the tucked knees once, in torso coordinates.
+  // The hem stays with the jacket and the knees occlude it as they rise.
+  const lining = document.createElement('canvas');
+  lining.width = 580;
+  lining.height = 370;
+  const cloth = lining.getContext('2d')!;
+  cloth.translate(-430, -250);
+  function fold(color: string, path: string) {
+    cloth.fillStyle = color;
+    cloth.fill(new Path2D(path));
+  }
+  fold('#181623', 'M449 499L642 303L833 330Q823 490 678 546L468 605Z');
+  fold('#37303a', 'M516 518Q674 353 806 390Q710 392 516 518');
+  fold('#a75c13', 'M825 301Q922 285 997 344L991 425Q912 428 848 365Z');
+  fold('#d8841a', 'M875 342L934 315Q932 363 989 412Q955 406 933 376L938 391L913 370Z');
+  fold('#673015', 'M869 340Q925 403 985 425Q911 423 845 365Z');
+  fold('#7e420b', 'M451 461L572 321L762 275L890 294Q852 350 837 363' +
+    'L831 375Q754 371 694 401Q567 435 479 545L443 546Z');
+  fold('#ea9214', 'M454 475Q548 326 691 306L805 278L762 347Q624 367 454 475');
+  fold('#ffb320', 'M487 456Q562 340 748 291Q686 345 650 351Q595 356 487 456');
+  fold('#8a430d', 'M535 372Q588 348 635 348Q667 341 704 321Q584 331 535 372');
+  fold('#a95c0d', 'M810 297L867 305L826 361L766 381L803 345L779 353Z');
+  fold('#181821', 'M790 295L813 288Q792 346 716 357L663 369Q766 338 790 295');
+  fold('#241c21', 'M878 284Q853 340 801 378L826 383Q859 355 894 292Z');
+  // Carry the poster's paper grain into the folds, including the underside
+  // of the far sleeve, without repeating the buckle or moving the waist.
+  cloth.globalCompositeOperation = 'source-atop';
+  cloth.globalAlpha = .14;
+  cloth.drawImage(skier, 516, 398, 270, 158, 440, 270, 550, 286);
+  // Stable flecks of light and shade at the same scale as the painted grain.
+  const grain = document.createElement('canvas');
+  grain.width = 256;
+  grain.height = 90;
+  const paper = grain.getContext('2d')!;
+  const noise = paper.createImageData(grain.width, grain.height);
+  for (let i = 0; i < noise.data.length; i += 4) {
+    const value = Math.random() * 255;
+    noise.data[i] = noise.data[i + 1] = noise.data[i + 2] = value;
+    noise.data[i + 3] = 255;
+  }
+  paper.putImageData(noise, 0, 0);
+  cloth.drawImage(grain, 475, 285, 512, 180);
+  const kneeShadow = new Path2D('M477 470L651 323L825 317L837 363L775 483L485 563Z');
+  const pivot = (x: number, y: number, angle: number) => {
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.translate(-x, -y);
+  };
+
+  function jump(u: number) {
+    // Project one constant-speed pass and a gravity arc through the same
+    // depth. The skier accelerates towards the camera without an exit kick.
+    const depth = 1 - .62 * u;
+    const travel = .38 * u / depth;
+    const span = Math.min(w, h) * .52;
+    const x = mix(-.64 * span, w + .7 * span / .38, travel);
+    const y = h * (mix(.8, .88, travel) - 1.16 * u * (1 - u) / depth);
+    const scale = span / (1536 * depth);
+    const tuck = ease(.1, .48, u);
+    const release = ease(.56, .88, u);
+    const pitch = .37 * (1 - tuck) + .55 * release;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.translate(-768, -512);
+    pivot(768, 460, -.075 + .135 * tuck + .05 * release);
+
+    // The pole swings behind the wrist with a slight delay.
+    ctx.save();
+    pivot(344, 534, .27 - .26 * ease(.21, .58, u) - .33 * ease(.65, .98, u));
+    ctx.clip(pole);
+    ctx.drawImage(skier, 0, 0);
+    ctx.restore();
+
+    ctx.drawImage(lining, 430, 250);
+    ctx.strokeStyle = '#423748';
+    ctx.lineWidth = 12;
+    ctx.beginPath();
+    ctx.moveTo(1020, 436);
+    ctx.lineTo(794, 646);
+    ctx.stroke();
+    ctx.save();
+    ctx.clip(jacket, 'evenodd');
+    ctx.drawImage(skier, 0, 0);
+    ctx.restore();
+
+    pivot(509, 464, pitch);
+    ctx.save();
+    ctx.clip(kneeShadow);
+    ctx.translate(0, -11);
+    ctx.fillStyle = 'rgba(26, 13, 31, .34)';
+    ctx.fill(legs);
+    ctx.restore();
+    ctx.clip(legs);
+    ctx.drawImage(skier, 0, 0);
+    ctx.restore();
+  }
+
   function piste(t: number, aperture = 1) {
     // One continuous approach from the jump to the summit.
     const climb = ease(.55, 1, t);
@@ -225,17 +339,7 @@ export async function start() {
       forest(x, h * (.703 + .14 * scale) + rise * (h * .35 + width / 3), width);
     }
 
-    // A ballistic arc in the skier's plane, projected as the camera passes underneath.
-    if (t > .24 && t < .82) {
-      const u = (t - .24) / .58;
-      const size = Math.min(w, h) * .48 / (1.12 - u);
-      ctx.save();
-      const exit = ease(.58, .83, u) * size * .84;
-      ctx.translate(mix(-w * .32, w * 1.28, u) + exit, h * (.82 - 1.76 * u * (1 - u)));
-      ctx.rotate(.52 - Math.sin(u * Math.PI) * .46 + .33 * ease(.5, .82, u));
-      ctx.drawImage(skier, -size / 2, -size / 3, size, size / 1.5);
-      ctx.restore();
-    }
+    if (t > .24 && t < .82) jump((t - .24) / .58);
     ctx.restore();
   }
 
@@ -249,7 +353,9 @@ export async function start() {
     const intro = still ? (p < .32 ? 0 : 1) : clamp(p / .415);
     const run = still ? (p < .69 ? .53 : 1) : clamp((p - .29) / .71);
     const atDesk = !still && intro < .48;
+    steam(atDesk && intro < .25);
     details.classList.toggle('active', atDesk);
+    details.classList.toggle('waiting', atDesk && intro < .15);
     if (intro < 1) {
       const { x, y, unit } = office(intro);
       if (atDesk) {

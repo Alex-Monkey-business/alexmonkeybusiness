@@ -1,34 +1,33 @@
 <!-- A crop of the desk's 1536 × 1024 coordinate space. The steam can
      drift independently while the large scene canvas stays idle. -->
-<svg class="desk-details" aria-hidden="true" width="750" height="300" viewBox="480 0 750 300">
-  <g class="steam" fill="#fff5d9">
-    <path d="M1158 205C1173 179 1126 165 1145 138Q1151 129 1143 111C1168 137 1144 141 1158 161Q1180 190 1158 205Z"/>
-    <path d="M1178 202C1194 177 1162 168 1172 148Q1179 134 1173 124C1192 140 1171 150 1185 166Q1200 186 1178 202Z"/>
-  </g>
-  <g class="powder">
-    <path fill="#052880" d="M504 144Q504 115 536 115C580 114 646 118 681 125Q698 128 698 151C701 192 703 250 699 272Q698 286 682 287C654 291 571 296 520 292Q503 290 503 272Z"/>
-    <g fill="#fff4de">
-      <path transform="translate(580 132) scale(4)" d="M5 0h1v2h1V1h1v2H7v1H6v1h2V4h1V3h1v2h1v1h-1v2H9V7H8V6H6v1h1v1h1v2H7V9H6v2H5V9H4v1H3V8h1V7h1V6H3v1H2v1H1V6H0V5h1V3h1v1h1v1h2V4H4V3H3V1h1v1h1Z"/>
-      <path class="flakes" d="M542 145h6v6h-6zM560 161h4v4h-4zM651 149h5v5h-5zM669 165h4v4h-4z"/>
+<div class="desk-details" aria-hidden="true">
+  <canvas class="steam" width="200" height="210"></canvas>
+  <svg width="750" height="300" viewBox="480 0 750 300">
+    <g class="powder">
+      <path fill="#052880" d="M504 144Q504 115 536 115C580 114 646 118 681 125Q698 128 698 151C701 192 703 250 699 272Q698 286 682 287C654 291 571 296 520 292Q503 290 503 272Z"/>
+      <g fill="#fff4de">
+        <path transform="translate(580 132) scale(4)" d="M5 0h1v2h1V1h1v2H7v1H6v1h2V4h1V3h1v2h1v1h-1v2H9V7H8V6H6v1h1v1h1v2H7V9H6v2H5V9H4v1H3V8h1V7h1V6H3v1H2v1H1V6H0V5h1V3h1v1h1v1h2V4H4V3H3V1h1v1h1Z"/>
+        <path class="flakes" d="M542 145h6v6h-6zM560 161h4v4h-4zM651 149h5v5h-5zM669 165h4v4h-4z"/>
+      </g>
+      <!-- Hand-lettered 5 × 7 pixels, kept sharp through the camera zoom. -->
+      <g transform="translate(521.5 184) scale(4.6)" fill="#fff5de" fill-rule="evenodd">
+        <path d="M0 0h4v1h1v3H4v1H2v2H0ZM2 1v3h1V1Z"/>
+        <path transform="translate(6)" d="M1 0h3v1h1v5H4v1H1V6H0V1h1ZM2 1v5h1V1Z"/>
+        <path transform="translate(12)" d="M0 0h1v5h1V2h1v3h1V0h1v6H4v1H3V6H2v1H1V6H0Z"/>
+        <path transform="translate(18)" d="M0 0h3v1h1v1h1v3H4v1H3v1H0ZM2 1v5h1V1Z"/>
+        <path transform="translate(24)" d="M0 0h5v1H2v2h2v1H2v2h3v1H0Z"/>
+        <path transform="translate(30)" d="M0 0h4v1h1v3H4v1h1v2H3V5H2v2H0ZM2 1v3h1V1Z"/>
+      </g>
+      <g transform="translate(535 228) scale(4.6)" fill="#ff7028" fill-rule="evenodd">
+        <path d="M1 0h3v1h1v6H3V5H2v2H0V1h1ZM2 1v3h1V1Z"/>
+        <path transform="translate(6)" d="M0 0h2v6h3v1H0Z"/>
+        <path transform="translate(12)" d="M0 0h5v1H2v2h2v1H2v2h3v1H0Z"/>
+        <path transform="translate(18)" d="M0 0h4v1h1v3H4v1h1v2H3V5H2v2H0ZM2 1v3h1V1Z"/>
+        <path transform="translate(24)" d="M0 0h5v1H3v6H2V1H0Z"/>
+      </g>
     </g>
-    <!-- Hand-lettered 5 × 7 pixels, kept sharp through the camera zoom. -->
-    <g transform="translate(521.5 184) scale(4.6)" fill="#fff5de" fill-rule="evenodd">
-      <path d="M0 0h4v1h1v3H4v1H2v2H0ZM2 1v3h1V1Z"/>
-      <path transform="translate(6)" d="M1 0h3v1h1v5H4v1H1V6H0V1h1ZM2 1v5h1V1Z"/>
-      <path transform="translate(12)" d="M0 0h1v5h1V2h1v3h1V0h1v6H4v1H3V6H2v1H1V6H0Z"/>
-      <path transform="translate(18)" d="M0 0h3v1h1v1h1v3H4v1H3v1H0ZM2 1v5h1V1Z"/>
-      <path transform="translate(24)" d="M0 0h5v1H2v2h2v1H2v2h3v1H0Z"/>
-      <path transform="translate(30)" d="M0 0h4v1h1v3H4v1h1v2H3V5H2v2H0ZM2 1v3h1V1Z"/>
-    </g>
-    <g transform="translate(535 228) scale(4.6)" fill="#ff7028" fill-rule="evenodd">
-      <path d="M1 0h3v1h1v6H3V5H2v2H0V1h1ZM2 1v3h1V1Z"/>
-      <path transform="translate(6)" d="M0 0h2v6h3v1H0Z"/>
-      <path transform="translate(12)" d="M0 0h5v1H2v2h2v1H2v2h3v1H0Z"/>
-      <path transform="translate(18)" d="M0 0h4v1h1v3H4v1h1v2H3V5H2v2H0ZM2 1v3h1V1Z"/>
-      <path transform="translate(24)" d="M0 0h5v1H3v6H2V1H0Z"/>
-    </g>
-  </g>
-</svg>
+  </svg>
+</div>
 
 <style>
   .desk-details {
@@ -43,19 +42,18 @@
     .desk-details.active { display: block; }
   }
   .powder { opacity: var(--alert, 0); }
-  .flakes { animation: drift 2.6s linear infinite; }
-  .steam { opacity: var(--steam, 1); }
-  .steam path {
-    transform-origin: 1165px 202px;
-    filter: blur(2.5px);
-    animation: steam 4.8s ease-in-out infinite;
+  /* Stop the idle cycle exactly when the scroll-driven alert is fully lit. */
+  .waiting .powder { animation: bulletin 15s ease-in-out infinite; }
+  @keyframes bulletin {
+    0%, 20%, 44%, 100% { opacity: var(--alert, 0); }
+    23%, 41% { opacity: 1; }
   }
-  .steam path + path { animation-delay: -2.4s; }
-  @keyframes steam {
-    0% { opacity: 0; transform: scale(.72, .42); }
-    35% { opacity: .62; }
-    65% { opacity: .38; transform: translate(-6px, -15px) scale(1, .94); }
-    100% { opacity: 0; transform: translate(-25px, -40px) scale(1.45, 1.23); }
+  .flakes { animation: drift 2.6s linear infinite; }
+  .desk-details > canvas {
+    position: absolute;
+    left: 550px;
+    top: 0;
+    opacity: var(--steam, 1);
   }
   @keyframes drift {
     0% { opacity: 0; transform: translate(4px, -12px); }
