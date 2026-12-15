@@ -3,6 +3,11 @@
 <div class="desk-details" aria-hidden="true">
   <canvas class="steam" width="200" height="210"></canvas>
   <svg width="750" height="300" viewBox="480 0 750 300">
+    <!-- The sun doubles as the film's play button. -->
+    <g class="play-sun">
+      <path fill="#ff5919" d="M647 132h29v5h7v7h5v29h-5v7h-7v5h-29v-5h-7v-7h-5v-29h5v-7h7Z"/>
+      <path fill="#fff6de" d="M654 143v31l24-15.5Z"/>
+    </g>
     <g class="powder">
       <path fill="#052880" d="M504 144Q504 115 536 115C580 114 646 118 681 125Q698 128 698 151C701 192 703 250 699 272Q698 286 682 287C654 291 571 296 520 292Q503 290 503 272Z"/>
       <g fill="#fff4de">
@@ -38,8 +43,14 @@
     pointer-events: none;
     display: none;
   }
-  @media (prefers-reduced-motion: no-preference) {
-    .desk-details.active { display: block; }
+  .desk-details.active { display: block; }
+  .play-sun { opacity: var(--play, 1); transform-origin: 662px 159px; transition: transform .18s ease; }
+  :global(main:has(.play-film:is(:hover, :focus-visible))) .play-sun {
+    transform: scale(1.28);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .play-sun { transition: none; }
+    .powder, .steam { display: none; }
   }
   .powder { opacity: var(--alert, 0); }
   /* Stop the idle cycle exactly when the scroll-driven alert is fully lit. */

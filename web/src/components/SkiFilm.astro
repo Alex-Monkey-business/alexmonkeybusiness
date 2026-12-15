@@ -1,0 +1,164 @@
+---
+interface Props { english: boolean }
+const { english } = Astro.props;
+const title = english ? 'The Alps ’13' : 'Alpene ’13';
+const src = '/assets/fri/diggski.mp4?v=renna-4';
+---
+<button type="button" hidden class="play-film" aria-haspopup="dialog" aria-controls="ski-film"
+  aria-label={english ? 'Play ski film from the Alps, 2013' : 'Spill av skifilm fra Alpene, 2013'}></button>
+<dialog id="ski-film" aria-label={title}>
+  <div class="cinema">
+    <button type="button" class="close-film" aria-label={english ? 'Close film' : 'Lukk film'}>
+      <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 4 20 20 M4 20 20 4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+      </svg>
+    </button>
+    <button class="toggle-film" type="button" aria-label={english ? 'Pause film' : 'Sett på pause'}
+      data-resume={english ? 'Resume film' : 'Fortsett filmen'}>
+      <video playsinline loop preload="none" data-src={src} aria-label={title} disablepictureinpicture></video>
+    </button>
+    <a hidden href={src}>{english ? 'Open video file' : 'Åpne videofil'}</a>
+  </div>
+</dialog>
+
+<script>
+  const play = document.querySelector<HTMLButtonElement>('.play-film')!;
+  const film = document.querySelector<HTMLDialogElement>('#ski-film')!;
+  const screen = film.querySelector<HTMLElement>('.cinema')!;
+  const video = film.querySelector('video')!;
+  const close = film.querySelector<HTMLButtonElement>('.close-film')!;
+  const toggle = film.querySelector<HTMLButtonElement>('.toggle-film')!;
+  const pauseLabel = toggle.ariaLabel;
+  const fallback = film.querySelector('a')!;
+
+  // Follow the entry and the turns in this cut. Percentages move only the
+  // overflow cropped by object-fit, so a 16:9 display keeps the full shot.
+  const shots = [
+    [0, 39, 22], [1.1, 38, 16], [2.2, 50, 22], [4.8, 53, 55],
+    [7.9, 46, 60], [11.6, 50, 54], [15.1, 43, 50], [19.02, 45, 48],
+  ];
+  let frame = 0;
+  function reframe() {
+    const time = video.currentTime;
+    const i = shots.findIndex(([end]) => time <= end);
+    if (i > 0) {
+      const [start, x, y] = shots[i - 1];
+      const [end, toX, toY] = shots[i];
+      const t = (time - start) / (end - start);
+      const s = t * t * (3 - 2 * t);
+      video.style.objectPosition = (x + (toX - x) * s) + '% ' + (y + (toY - y) * s) + '%';
+    }
+    if (!video.paused && film.open) frame = requestAnimationFrame(reframe);
+  }
+
+  function resume() {
+    video.play().catch(() => {
+      if (film.open && video.paused) toggle.ariaLabel = toggle.dataset.resume!;
+    });
+  }
+
+  play.addEventListener('click', () => {
+    film.showModal();
+    if (!video.src || video.error) {
+      fallback.hidden = true;
+      video.src = video.dataset.src!;
+    }
+    // Both actions need the original tap. Keep inline playback edge-to-edge
+    // on phones that only support full screen through their native player.
+    resume();
+    if (document.fullscreenEnabled && !document.fullscreenElement) {
+      screen.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+    }
+  });
+  video.addEventListener('playing', () => {
+    toggle.ariaLabel = pauseLabel;
+    cancelAnimationFrame(frame);
+    reframe();
+  });
+  video.addEventListener('pause', () => {
+    cancelAnimationFrame(frame);
+    toggle.ariaLabel = toggle.dataset.resume!;
+  });
+  video.addEventListener('error', () => { fallback.hidden = false; });
+  toggle.addEventListener('click', () => video.paused ? resume() : video.pause());
+  close.addEventListener('click', () => film.close());
+  screen.addEventListener('fullscreenchange', () => {
+    if (document.fullscreenElement !== screen && film.open) film.close();
+  });
+  film.addEventListener('close', () => {
+    if (document.fullscreenElement === screen) document.exitFullscreen().catch(() => {});
+    video.pause();
+    video.currentTime = 0;
+    video.style.removeProperty('object-position');
+    play.focus({ preventScroll: true });
+  });
+  window.addEventListener('pagehide', () => video.pause());
+</script>
+
+<style>
+  button {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .play-film {
+    position: absolute;
+    top: 0;
+    left: 0;
+    border-radius: 14%;
+  }
+  button:focus-visible { outline: 3px solid #ff631b; outline-offset: 2px; }
+  :global(html:has(#ski-film[open])) { overflow: hidden; }
+  dialog {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    background: #061435;
+  }
+  dialog::backdrop { background: #061435; }
+  .cinema, .toggle-film, video {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .toggle-film { outline-offset: -3px; touch-action: manipulation; }
+  video {
+    pointer-events: none;
+    object-fit: cover;
+    object-position: 39% 22%;
+  }
+  .close-film {
+    position: absolute;
+    top: calc(10px + env(safe-area-inset-top));
+    right: calc(10px + env(safe-area-inset-right));
+    z-index: 1;
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    color: white;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, #08193980, #08193955 76%, transparent 80%);
+  }
+  .close-film svg { filter: drop-shadow(0 1px 2px #08193980); }
+  .close-film:hover { color: #fff4dc; background: #08193988; }
+  a:not([hidden]) {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: #fff4dc;
+  }
+</style>

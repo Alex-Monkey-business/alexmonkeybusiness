@@ -3,6 +3,7 @@ import '@fontsource-variable/archivo/standard.css';
 import '@fontsource-variable/archivo/standard-italic.css';
 import { contact } from '../../data/contact';
 import DeskDetails from '../DeskDetails.astro';
+import SkiFilm from '../SkiFilm.astro';
 import { HTML_LANG, LANGS, langFromUrl, path, t } from '../../i18n';
 
 const phone = contact.find(c => c.key === 'phone')!;
@@ -50,6 +51,7 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
       <div class="controls">
         <a class="contact" href="#kontakt">{nav.cta}</a>
         <h1>Alex<br />Monkey<br />Business</h1>
+        <SkiFilm english={english} />
         <a class="cue" href="#inn">
           <svg width="22" height="26" viewBox="0 0 22 26" fill="none" aria-hidden="true">
             <path d="M11 1v22M2 14l9 9 9-9" stroke="currentColor" stroke-width="2.4"/>

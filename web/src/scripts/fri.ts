@@ -18,6 +18,8 @@ export async function start() {
   if (!ctx) return;
   const title = main.querySelector('h1')!;
   const details = stage.querySelector<HTMLElement>('.desk-details')!;
+  const play = controls.querySelector<HTMLButtonElement>('.play-film')!;
+  const film = controls.querySelector<HTMLDialogElement>('#ski-film')!;
   const steam = coffeeSteam(details.querySelector<HTMLCanvasElement>('.steam')!);
   const cue = main.querySelector<HTMLElement>('.cue')!;
   const back = main.querySelector<HTMLElement>('.back')!;
@@ -352,17 +354,23 @@ export async function start() {
     const still = reduce.matches;
     const intro = still ? (p < .32 ? 0 : 1) : clamp(p / .415);
     const run = still ? (p < .69 ? .53 : 1) : clamp((p - .29) / .71);
-    const atDesk = !still && intro < .48;
-    steam(atDesk && intro < .25);
+    const atDesk = intro < .48;
+    steam(!still && intro < .25 && !film.open);
+    play.hidden = !atDesk;
     details.classList.toggle('active', atDesk);
     details.classList.toggle('waiting', atDesk && intro < .15);
     if (intro < 1) {
       const { x, y, unit } = office(intro);
       if (atDesk) {
+        // Use the whole glass as a target, even on a narrow phone.
+        play.style.transform = `translate(${x}px,${y}px) translate(-50%, -50%)`;
+        play.style.width = Math.max(44, 196 * unit) + 'px';
+        play.style.height = Math.max(44, 176 * unit) + 'px';
         // Match the SVG crop to the monitor centre (602, 204). Fade back
         // to the original pixels before the view through the glass opens.
         details.style.transform = `translate(${x - 122 * unit}px, ${y - 204 * unit}px) scale(${unit})`;
         details.style.setProperty('--steam', String(1 - ease(.09, .25, intro)));
+        details.style.setProperty('--play', String(1 - ease(.32, .39, intro)));
         details.style.setProperty('--alert', String(ease(.075, .15, intro) * (1 - ease(.39, .48, intro))));
       }
       if (intro > .48) {
@@ -451,6 +459,7 @@ export async function start() {
     paint(position);
   }
   addEventListener('scroll', request, { passive: true });
+  film.addEventListener('toggle', request);
   addEventListener('pointermove', e => {
     if (e.pointerType !== 'mouse' || reduce.matches) return;
     mouseX = e.clientX / w - .5;
