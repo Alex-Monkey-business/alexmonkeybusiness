@@ -1,17 +1,18 @@
 ---
 import '@fontsource-variable/archivo/standard.css';
 import '@fontsource-variable/archivo/standard-italic.css';
+import titleFont from '@fontsource-variable/archivo/files/archivo-latin-standard-italic.woff2?url';
 import { contact } from '../../data/contact';
+import AlpineIcon from '../AlpineIcon.astro';
 import DeskDetails from '../DeskDetails.astro';
 import SkiFilm from '../SkiFilm.astro';
-import { HTML_LANG, LANGS, langFromUrl, path, t } from '../../i18n';
+import { HTML_LANG, LANGS, langFromUrl, path } from '../../i18n';
 
 const phone = contact.find(c => c.key === 'phone')!;
 const email = contact.find(c => c.key === 'email')!;
 const linkedin = contact.find(c => c.key === 'linkedin')!;
 const x = contact.find(c => c.key === 'x')!;
 const lang = langFromUrl(Astro.url);
-const nav = t(lang).nav;
 const english = lang === 'en';
 const lab = Astro.url.pathname.startsWith('/lab/');
 const title = lab ? 'Fri · Alex Monkey Business' : 'Alex Monkey Business';
@@ -38,8 +39,10 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
     <meta name="theme-color" content="#f6e4cc" media="(orientation: portrait)" />
     <meta name="theme-color" content="#063598" media="(orientation: landscape)" />
     <link rel="icon" href="/brand/icons/favicon.svg" />
-    <link rel="preload" as="image" href="/assets/fri/summit.webp" />
-    <link rel="preload" as="image" href="/assets/fri/freeride.webp" />
+    <link rel="preload" as="font" type="font/woff2" href={titleFont} crossorigin="anonymous" />
+    {['summit', 'freeride', 'forest', 'chair', 'skier', 'skis'].map(name =>
+      <link rel="preload" as="image" href={`/assets/fri/preview/${name}.webp`} />
+    )}
     <title>{title}</title>
   </head>
   <body>
@@ -49,7 +52,6 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
         <DeskDetails />
       </div>
       <div class="controls">
-        <a class="contact" href="#kontakt">{nav.cta}</a>
         <h1>Alex<br />Monkey<br />Business</h1>
         <SkiFilm english={english} />
         <a class="cue" href="#inn">
@@ -58,58 +60,33 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
           </svg>
           {english ? 'Scroll in' : 'Scroll inn'}
         </a>
-        <section aria-labelledby="contact-title">
-          <h2 id="contact-title">{nav.cta}</h2>
-          <a class="ring" href={phone.href} aria-label={english ? `Call Alexander Samnøy at ${phone.value}` : `Ring Alexander Samnøy på ${phone.value}`}>
-            <span aria-hidden="true"></span>
-            <!-- Coordinates follow the 1024 × 1536 handset illustration. -->
-            <svg aria-hidden="true" viewBox="0 0 1024 1536" fill="none">
-              <g class="waves" stroke-linecap="round" stroke-width="17">
-                <path d="M249 421Q194 487 228 570 M875 433Q925 510 870 583"/>
-                <path d="M188 365Q92 476 148 607 M949 395Q1029 515 940 637"/>
-              </g>
-              <path class="display" fill="#ff801b" d="M368 694H590L578 763H350Z"/>
-              <g class="lights" fill="#ffbe44">
-                <path d="M278 1155L337 1160 329 1199 264 1194Z"/>
-                <path d="M369 1162L428 1168 421 1207 355 1200Z"/>
-                <path d="M460 1170L521 1175 513 1215 447 1208Z"/>
-              </g>
-            </svg>
-          </a>
+        <footer>
           <div class="links">
-            <div class="keys">
-              <a class="call" href={phone.href} aria-label={english ? 'Call' : 'Ring'} title={phone.value}>
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 3h4l2 5-2.5 2.5a15 15 0 0 0 6 6L16 14l5 2v4a2 2 0 0 1-2.2 2A20 20 0 0 1 2 5.2 2 2 0 0 1 4 3Z"/></svg>
-              </a>
-              <a href={email.href} aria-label={english ? 'Email' : 'E-post'} title={email.value}>
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="2" y="4.5" width="20" height="15" rx="2"/><path d="m3 6 9 7 9-7"/></svg>
-              </a>
-              <a href={linkedin.href} target="_blank" rel="noopener noreferrer me" aria-label="LinkedIn" title="LinkedIn">
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M3 1h18a2 2 0 0 1 2 2v18a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2Zm1.5 8h3.2v10H4.5ZM6.1 4a1.85 1.85 0 1 0 0 3.7 1.85 1.85 0 1 0 0-3.7Zm4 5h3v1.4c1.5-2.5 6.5-2.5 6.5 2.6v6h-3.2v-5.3c0-3-3.1-3-3.1 0V19h-3.2Z"/></svg>
-              </a>
-              <a href={x.href} target="_blank" rel="noopener noreferrer me" aria-label={`X · ${x.value}`} title={`X · ${x.value}`}>
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M2 2h6.4l5 6.9L19.3 2H22l-7.4 8.6L22.8 22h-6.4l-5.5-7.6L4.3 22H1.6l8.1-9.3Zm3.7 2L17.4 20h1.8L7.4 4Z"/></svg>
-              </a>
-            </div>
-            <div class="details">
-              <a href={phone.href}>{phone.value}</a>
-              <a href={email.href}>{email.value}</a>
-            </div>
+            <a href={phone.href}><AlpineIcon name="phone" />{phone.value}</a>
+            <a href={email.href}><AlpineIcon name="email" />{email.value}</a>
           </div>
-        </section>
-        <a class="back" href="#start">
-          <svg aria-hidden="true" width="14" height="16" viewBox="0 0 14 16" fill="none">
-            <path d="M7 15V2M1 8l6-6 6 6" stroke="currentColor" stroke-width="2"/>
-          </svg>
-          {english ? 'Back to top' : 'Til start'}
-        </a>
+          <div class="profiles">
+            <a href={x.href} target="_blank" rel="noopener noreferrer me" aria-label={`X · ${x.value}`}>
+              <AlpineIcon name="x" />{x.value}
+            </a>
+            <a href={linkedin.href} target="_blank" rel="noopener noreferrer me">
+              <AlpineIcon name="linkedin" />LinkedIn
+            </a>
+          </div>
+          <a class="back" href="#start">
+            <svg aria-hidden="true" width="14" height="16" viewBox="0 0 14 16" fill="none">
+              <path d="M7 15V2M1 8l6-6 6 6" stroke="currentColor" stroke-width="2"/>
+            </svg>
+            {english ? 'Back to top' : 'Til start'}
+          </a>
+        </footer>
       </div>
       <div id="inn"></div>
       <div id="kontakt"></div>
     </main>
     <script>
       import { start } from '../../scripts/fri';
-      start().finally(() => document.querySelector('main')!.classList.remove('loading'));
+    start().catch(console.error).finally(() => document.querySelector('main')!.classList.remove('loading'));
     </script>
   </body>
 </html>
@@ -122,15 +99,18 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
     color: #fff4dc;
     font: 650 clamp(15px, 1.15vw, 22px) 'Archivo Variable', sans-serif;
     letter-spacing: -.025em;
-    scroll-behavior: smooth;
     --pad: clamp(21px, 4vw, 94px);
     --ink: #081f54;
   }
-  body, h1, h2 { margin: 0; }
+  /* Initial fragment navigation should settle before the camera starts. */
+  @media (prefers-reduced-motion: no-preference) {
+    html:has(main.ready) { scroll-behavior: smooth; }
+  }
+  body, h1 { margin: 0; }
   main { position: relative; }
   /* Only the controls follow the browser bars. The scroll distance and
      the backing surface stay constant while the visible height changes. */
-  main.ready { height: calc(425svh + 100dvh); }
+  main:is(.loading, .ready) { height: calc(490svh + 100dvh); }
   #inn, #kontakt { position: absolute; top: 201svh; }
   #kontakt { top: auto; bottom: 0; }
   .stage, .controls {
@@ -140,12 +120,12 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
   }
   .stage {
     height: 100lvh;
-    background: #f6e4cc url('/assets/fri/summit.webp') center / cover;
+    background: #063598;
   }
+  main:not(.loading, .ready) .stage { background: #063598 url('/assets/fri/summit.webp') center / cover; }
   .ready .stage { height: 100svh; overflow: visible; }
   .controls { height: 100dvh; }
-  canvas, section { position: absolute; inset: 0; width: 100%; height: 100%; }
-  canvas { height: 100lvh; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100lvh; }
   a {
     display: inline-flex;
     align-items: center;
@@ -156,16 +136,10 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
   }
   a:focus-visible { outline: 3px solid #ff661d; outline-offset: 4px; }
   a:hover { text-decoration: underline; text-underline-offset: 4px; }
-  .contact {
-    position: absolute;
-    z-index: 2;
-    top: clamp(14px, 3.8svh, 60px);
-    right: var(--pad);
-    font-size: clamp(14px, 1.05vw, 18px);
-    font-weight: 500;
-    text-shadow: 0 1px 5px #00226688;
-  }
-  h1, h2 {
+  h1 {
+    left: var(--pad);
+    top: 23svh;
+    font-size: min(8.2vw, 15.5svh);
     position: absolute;
     font-style: italic;
     font-weight: 900;
@@ -177,182 +151,70 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
     text-shadow: 0 .025em 0 #112560;
     pointer-events: none;
   }
-  h1 { left: var(--pad); top: 23svh; font-size: min(8.2vw, 15.5svh); }
-  .cue, .back {
+  .cue {
     position: absolute;
     bottom: clamp(22px, 5svh, 80px);
     left: var(--pad);
     color: var(--ink);
     font-weight: 750;
   }
+  .cue svg { height: 1.35em; }
+  footer {
+    position: absolute;
+    inset-inline: var(--pad);
+    bottom: max(2.5%, env(safe-area-inset-bottom));
+    display: flex;
+    align-items: center;
+    gap: 1.8em;
+    color: var(--ink);
+    font-size: clamp(14px, 1.05vw, 17px);
+    font-weight: 550;
+    text-shadow: 0 1px 4px #fff5df, 0 0 2px #fff5df;
+    white-space: nowrap;
+  }
+  .links, .profiles { display: flex; align-items: center; }
+  .links { gap: 1.8em; }
+  .profiles { margin-left: auto; gap: 1.4em; }
+  footer a { gap: .4em; }
+  footer a :global(svg) {
+    width: 1.75em;
+    height: 1.75em;
+    transition: transform .2s ease;
+  }
+  footer a:is(:hover, :focus-visible) :global(svg) { transform: translateY(-3px) rotate(-5deg); }
   .back {
-    bottom: max(1.5%, env(safe-area-inset-bottom));
     gap: .34em;
-    font-size: clamp(13px, 1.05vw, 17px);
     font-weight: 730;
     font-style: italic;
   }
-  .back svg { height: 1em; transition: transform .2s ease; }
-  .back:hover svg { transform: translateY(-3px); }
-  .cue svg { height: 1.35em; }
-  .back, .ready section { visibility: hidden; }
-  @media (scripting: enabled) {
-    .loading section { visibility: hidden; }
+  .back svg { width: 14px; height: 1em; }
+  .ready footer, .loading footer { visibility: hidden; }
+  @media (scripting: none) {
+    .loading footer { visibility: visible; }
+    main.loading { height: 100dvh; }
+    .stage { background: #063598 url('/assets/fri/summit.webp') center / cover; }
   }
-  section { pointer-events: none; }
-  section a { pointer-events: auto; }
-  h2 {
-    font-size: min(14vw, 21svh);
-    top: 21%;
-    left: var(--pad);
-    width: 46%;
-  }
-  :lang(en) h2 { font-size: min(13vw, 20svh); word-spacing: .08em; }
-  section .ring {
-    position: absolute;
-    pointer-events: none;
-    min-height: 0;
-    outline: none;
-  }
-  .ring span {
-    position: absolute;
-    inset: 24% 27% 5% 23%;
-    transform: skewX(-9deg);
-    border-radius: 9%;
-    pointer-events: auto;
-  }
-  .ring:focus-visible span { outline: 3px solid #ff661d; outline-offset: 5px; }
-  .ring svg { width: 100%; height: 100%; overflow: visible; }
-  .waves { stroke: #fff4dc; filter: drop-shadow(3px 5px 0 #112560); }
-  .waves path, .display, .lights path {
-    opacity: 0;
-    transform-box: fill-box;
-    transform-origin: center;
-  }
-  .display { filter: blur(11px); transition: opacity .2s; }
-  .ring:is(:hover, :focus-visible) .display,
-  section:has(.call:is(:hover, :focus-visible)) .display { opacity: .36; }
-  @keyframes chime {
-    0% { opacity: 0; transform: scale(.91); }
-    20%, 45% { opacity: 1; }
-    78%, 100% { opacity: 0; transform: scale(1.1); }
-  }
-  @keyframes light {
-    0%, 85%, 100% { opacity: 0; }
-    30%, 48% { opacity: .65; }
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .landed .waves path { animation: chime .85s ease-out 2; }
-    .landed .waves path + path { animation-delay: .1s; }
-    .landed .lights path { animation: light .85s ease-out 2; }
-    .landed .lights path:nth-child(2) { animation-delay: .09s; }
-    .landed .lights path:nth-child(3) { animation-delay: .18s; }
-  }
-  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    .landed .ring:hover .waves path,
-    .landed:has(.call:hover) .waves path {
-      animation-duration: .72s;
-      animation-iteration-count: infinite;
-    }
-  }
-  .links {
-    position: absolute;
-    left: var(--pad);
-    bottom: max(10%, 52px);
-    display: grid;
-    justify-items: start;
-    gap: clamp(9px, 1.7dvh, 20px);
-    color: var(--ink);
-    --key: clamp(48px, min(5.3vw, 8.8dvh), 82px);
-  }
-  .keys {
-    display: flex;
-    gap: calc(var(--key) * .29);
-    padding: 0 4px 5px;
-  }
-  .keys a {
-    --face: #323345;
-    --edge: #111326;
-    --lip: #605f68;
-    position: relative;
-    isolation: isolate;
-    width: var(--key);
-    height: calc(var(--key) * .86);
-    min-height: 44px;
-    justify-content: center;
-    color: #fff5dc;
-    -webkit-tap-highlight-color: transparent;
-  }
-  .keys .call { --face: #ed450e; --edge: #922504; --lip: #ff8a42; }
-  .keys a::before, .keys a::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: 15% / 18%;
-    transform: skewX(-7deg);
-    z-index: -1;
-  }
-  .keys a::before {
-    background: var(--edge);
-    transform: translate(1px, 5px) skewX(-7deg);
-    box-shadow: 1px 3px 0 #1b285336, 2px 5px 7px #361c421f;
-  }
-  .keys a::after {
-    background: linear-gradient(140deg, #ffdcad20, transparent 70%), var(--face);
-    box-shadow: inset 1px 2px 0 var(--lip), inset -2px -2px 0 #27132d30;
-  }
-  .keys svg { width: 46%; height: 54%; }
-  .keys a::after, .keys svg { transition: translate .17s ease, filter .17s ease; }
-  .keys a:focus-visible { border-radius: 8px; outline-offset: 7px; }
-  @media (hover: hover) {
-    .keys a:hover::after, .keys a:hover svg { translate: 0 -2px; filter: brightness(1.13); }
-  }
-  .keys a:active::after, .keys a:active svg { translate: 1px 4px; transition-duration: .05s; }
-  .details {
-    display: flex;
-    align-items: center;
-    gap: .7em;
-    font-size: clamp(14px, min(1.35vw, 3.9dvh), 22px);
-    font-weight: 620;
-    letter-spacing: -.025em;
-    white-space: nowrap;
-    text-shadow: 0 1px 4px #fff5df;
-  }
-  .details::before { content: ''; background: #e84913; width: .3em; height: .3em; border-radius: 50%; }
-  .details a:first-child { order: -1; font-variant-numeric: tabular-nums; }
-  .details a:hover { color: #a82506; }
-  main:not(.ready) :is(.cue,h2,.ring,canvas,.contact) { display: none; }
+  main:not(.ready) :is(.cue, canvas, .back) { display: none; }
   @media (max-aspect-ratio: 1/1) {
     h1 { top: max(16svh, 81px); font-size: min(17vw, 10svh); }
-    h2 { top: 9%; left: 0; width: 100%; text-align: center; transform-origin: center; font-size: min(18vw, 13svh); word-spacing: .14em; }
-    :lang(en) h2 { font-size: min(15vw, 12svh); }
-    .links {
-      bottom: max(7%, 48px + env(safe-area-inset-bottom));
-      left: 50%;
-      transform: translateX(-50%);
-      justify-items: center;
-      --key: clamp(46px, min(15vw, 7.6dvh), 80px);
-      gap: clamp(5px, 1.2dvh, 14px);
-    }
-    .details { font-size: clamp(12px, 3.85vw, 20px); }
-    .back { left: 50%; transform: translateX(-50%); }
     .cue { bottom: 2%; }
   }
-  @media (max-height: 500px) and (orientation: landscape) {
-    .contact { top: 4px; }
-    .cue, .back { bottom: 1%; font-size: 13px; }
-    .links { bottom: 11%; gap: 1px; }
-    .back { bottom: 0; }
-    h2 { top: 14%; }
+  @media (max-width: 800px) {
+    footer { flex-wrap: wrap; gap: 0; font-size: clamp(12px, 3.45vw, 15px); }
+    .links { width: 100%; flex-wrap: wrap; justify-content: space-between; gap: 0 .8em; }
+    .profiles { margin-left: 0; gap: 1em; }
+    .back { margin-left: auto; }
   }
-  @media (orientation: landscape) and (max-width: 900px) {
-    .details { font-size: min(2.05vw, 15px); gap: .5em; }
-    .links { --key: clamp(44px, 6.4vw, 52px); }
+  @media (max-width: 360px) {
+    footer { inset-inline: 12px; }
+    footer a { gap: .28em; }
+  }
+  @media (max-height: 500px) and (orientation: landscape) {
+    .cue, footer { bottom: 1%; font-size: 13px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    html { scroll-behavior: auto; }
-    .keys a::after, .keys svg, .back svg, .display { transition: none; }
-    main.ready { height: calc(200svh + 100dvh); }
+    footer a:is(:hover, :focus-visible) :global(svg) { transform: none; }
+    main:is(.loading, .ready) { height: calc(200svh + 100dvh); }
     #inn { top: 100svh; }
   }
 </style>

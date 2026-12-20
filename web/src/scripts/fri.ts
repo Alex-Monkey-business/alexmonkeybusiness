@@ -1,9 +1,11 @@
 import { coffeeSteam } from './coffeeSteam';
+import { createBackflip } from './backflip';
 
 // A scroll-controlled camera in two spaces. The second view first occupies
 // just the glass of the CRT, then fills the viewport as we approach it.
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const secondJump = .82;
 function ease(from: number, to: number, value: number) {
   const t = clamp((value - from) / (to - from));
   return t * t * (3 - 2 * t);
@@ -22,21 +24,30 @@ export async function start() {
   const film = controls.querySelector<HTMLDialogElement>('#ski-film')!;
   const steam = coffeeSteam(details.querySelector<HTMLCanvasElement>('.steam')!);
   const cue = main.querySelector<HTMLElement>('.cue')!;
-  const back = main.querySelector<HTMLElement>('.back')!;
-  const contact = main.querySelector('section')!;
-  const contactLink = main.querySelector<HTMLElement>('.contact')!;
-  const ring = contact.querySelector<HTMLElement>('.ring')!;
+  const footer = main.querySelector('footer')!;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const touch = matchMedia('(pointer: coarse)');
-  const load = async (name: string) => {
+  const load = async (name: string, preview = false) => {
     const image = new Image();
-    image.src = `/assets/fri/${name}.webp`;
+    image.fetchPriority = preview ? 'auto' : 'low';
+    image.src = `/assets/fri/${preview ? 'preview/' : ''}${name}.webp`;
     await image.decode();
     return image;
   };
-  const [mountain, desk, trees, chair, skier, phone, skis] = await Promise.all(
-    ['summit', 'freeride', 'forest', 'chair', 'skier', 'brick', 'skis'].map(load)
-  );
+  // Both resolutions use the same camera and hit areas. The ridge and skier
+  // masks are in original pixel coordinates, so normalize those two previews.
+  const names = ['summit', 'freeride', 'forest', 'chair', 'skier', 'skis'];
+  const preview = await Promise.all(names.map(name => load(name, true).catch(() => load(name))));
+  function originalSize(image: HTMLImageElement, width: number, height: number) {
+    const copy = document.createElement('canvas');
+    copy.width = width;
+    copy.height = height;
+    copy.getContext('2d')!.drawImage(image, 0, 0, width, height);
+    return copy;
+  }
+  let mountain: HTMLCanvasElement | HTMLImageElement = originalSize(preview[0], 1672, 941);
+  let skier: HTMLCanvasElement | HTMLImageElement = originalSize(preview[4], 1536, 1024);
+  let [, desk, trees, chair, , skis] = preview;
   main.classList.add('ready');
 
   let w = 0, h = 0, length = 0, portrait = false, openingHeight = 0;
@@ -45,16 +56,20 @@ export async function start() {
 
   // Keep the opening poster's paper texture outside the monitor.
   const backdrop = document.createElement('canvas');
-  backdrop.width = mountain.naturalWidth;
-  backdrop.height = mountain.naturalHeight;
+  backdrop.width = 1672;
+  backdrop.height = 941;
   const layer = backdrop.getContext('2d')!;
-  layer.drawImage(mountain, 0, 0);
   const feather = layer.createLinearGradient(0, 0, 0, 148);
   feather.addColorStop(0, '#000');
   feather.addColorStop(1, '#0000');
-  layer.globalCompositeOperation = 'destination-out';
-  layer.fillStyle = feather;
-  layer.fillRect(0, 0, backdrop.width, 148);
+  function prepareBackdrop() {
+    layer.globalCompositeOperation = 'source-over';
+    layer.drawImage(mountain, 0, 0);
+    layer.globalCompositeOperation = 'destination-out';
+    layer.fillStyle = feather;
+    layer.fillRect(0, 0, backdrop.width, 148);
+  }
+  prepareBackdrop();
 
   // Follow the painted ridge in the 1672 × 941 poster.
   const ridge = new Path2D(
@@ -88,7 +103,7 @@ export async function start() {
 
     // Zoom uniformly around the summit. Leave room at both sides for the
     // camera to turn without changing scale as it moves across the piste.
-    const scale = Math.max(w * 1.18, h * 1.26) * zoom / mountain.naturalWidth;
+    const scale = Math.max(w * 1.18, h * 1.26) * zoom / backdrop.width;
     ctx.save();
     ctx.translate(peakX, peakY);
     ctx.scale(scale, scale);
@@ -219,6 +234,7 @@ export async function start() {
     noise.data[i + 3] = 255;
   }
   paper.putImageData(noise, 0, 0);
+  let backflip: ReturnType<typeof createBackflip> | undefined;
   cloth.drawImage(grain, 475, 285, 512, 180);
   const kneeShadow = new Path2D('M477 470L651 323L825 317L837 363L775 483L485 563Z');
   const pivot = (x: number, y: number, angle: number) => {
@@ -281,11 +297,11 @@ export async function start() {
     const climb = ease(.55, 1, t);
     const rise = ease(.55, .8, t);
     const finish = ease(.73, 1, t);
-    const headroom = mix(.5, mix(.315, portrait ? .34 : .36, climb), aperture);
+    const headroom = mix(.5, mix(.315, .21, climb), aperture);
     const span = Math.min(w, h * 1.85);
     const bend = Math.sin(t * Math.PI * 2) * (1 - rise);
     const center = w / 2 + span * .065 * bend;
-    const peak = center + w * (portrait ? .27 : .075) * climb - dx * 3;
+    const peak = center + w * .075 * climb - dx * 3;
     summit(peak, h * headroom, aperture * (1 + t * .16 + climb * .48));
 
     ctx.save();
@@ -310,26 +326,13 @@ export async function start() {
       snow(h * .69, span * (.11 * bend + .04), 1.35 + t * .2, margin);
       ctx.restore();
     }
-    // The handset and the summit snowbank enter together as the camera settles.
+    // Bring the snowbank into view as the camera settles.
     if (finish > 0) {
       const shift = (1 - finish) * h * .46;
       ctx.save();
       ctx.translate(0, shift);
       snow(h * .613, span * (portrait ? 0 : .21), 1.55);
       ctx.restore();
-      const visible = controls.clientHeight;
-      const base = portrait ? Math.min(visible * .752, visible - 164) : visible * .91;
-      const height = Math.max(0, portrait ? base - visible * .22 : visible * .86) * finish;
-      const width = height * phone.width / phone.height;
-      const floor = base + shift;
-      const x = center + (portrait ? 0 : w * .225) - dx * 8;
-      ctx.drawImage(phone, x - width / 2, floor - height, width, height);
-
-      // Keep the keypad lights and the call target registered to the illustration.
-      ring.style.left = (x - width / 2) + 'px';
-      ring.style.top = (floor - height) + 'px';
-      ring.style.width = width + 'px';
-      ring.style.height = height + 'px';
     }
 
     for (let row = 3; row >= 0 && rise < 1; row--) {
@@ -341,7 +344,11 @@ export async function start() {
       forest(x, h * (.703 + .14 * scale) + rise * (h * .35 + width / 3), width);
     }
 
-    if (t > .24 && t < .82) jump((t - .24) / .58);
+    if (t > .24 && t < secondJump) jump((t - .24) / (secondJump - .24));
+    if (t > secondJump && t < 1) {
+      backflip ??= createBackflip(ctx, grain, skier);
+      backflip((t - secondJump) / (1 - secondJump), w, h);
+    }
     ctx.restore();
   }
 
@@ -352,8 +359,15 @@ export async function start() {
 
   function paint(p: number) {
     const still = reduce.matches;
-    const intro = still ? (p < .32 ? 0 : 1) : clamp(p / .415);
-    const run = still ? (p < .69 ? .53 : 1) : clamp((p - .29) / .71);
+    // Keep the original 425svh timing through the first skier, then spend
+    // the extra scroll distance on the pass back across the mountain.
+    const originalLength = 4.25 * openingHeight;
+    const original = p * length / originalLength;
+    const split = (.29 + .71 * secondJump) * originalLength / length;
+    const intro = still ? (p < .32 ? 0 : 1) : clamp(original / .415);
+    const run = still ? (p < .69 ? .53 : 1) : p < split
+      ? clamp((original - .29) / .71)
+      : mix(secondJump, 1, (p - split) / (1 - split));
     const atDesk = intro < .48;
     steam(!still && intro < .25 && !film.open);
     play.hidden = !atDesk;
@@ -412,12 +426,7 @@ export async function start() {
     if (!still) title.style.transform = `translate(${-intro * w * .36 - dx * 10}px, ${-dy * 8}px) rotate(-5deg) scale(${1 + intro})`;
     else title.style.transform = '';
     show(cue, 1 - ease(0, .1, intro));
-    show(contactLink, 1 - ease(.7, .8, run));
-    show(contact, ease(.82, .955, run));
-    // A small reverse scroll at the end shouldn't ring the phone again.
-    if (still || run < .9) contact.classList.remove('landed');
-    else if (run >= .985) contact.classList.add('landed');
-    show(back, ease(.93, 1, run));
+    show(footer, ease(.967, 1, run));
   }
 
   function tick(now: number) {
@@ -475,9 +484,18 @@ export async function start() {
   sizes.observe(controls);
   sizes.observe(canvas);
   addEventListener('resize', resize);
-  // Fragment navigation can finish before the scene images have decoded.
-  if (location.hash === '#kontakt' || location.hash === '#inn') {
-    document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' });
-  }
   resize();
+
+  // Keep the scene interactive on slow connections, even if a detail fails.
+  const full = await Promise.all(names.map((name, i) => load(name).catch(() => preview[i])));
+  if (full[0].naturalWidth === backdrop.width) {
+    mountain = full[0];
+    prepareBackdrop();
+  }
+  if (full[4].naturalWidth === 1536) {
+    skier = full[4];
+    backflip = undefined;
+  }
+  [, desk, trees, chair, , skis] = full;
+  request();
 }

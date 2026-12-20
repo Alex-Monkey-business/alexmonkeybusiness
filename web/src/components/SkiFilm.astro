@@ -2,7 +2,7 @@
 interface Props { english: boolean }
 const { english } = Astro.props;
 const title = english ? 'The Alps ’13' : 'Alpene ’13';
-const src = '/assets/fri/diggski.mp4?v=renna-4';
+const src = '/assets/fri/diggski.mp4?v=alpene-powder-7';
 ---
 <button type="button" hidden class="play-film" aria-haspopup="dialog" aria-controls="ski-film"
   aria-label={english ? 'Play ski film from the Alps, 2013' : 'Spill av skifilm fra Alpene, 2013'}></button>
@@ -35,12 +35,19 @@ const src = '/assets/fri/diggski.mp4?v=renna-4';
   // overflow cropped by object-fit, so a 16:9 display keeps the full shot.
   const shots = [
     [0, 39, 22], [1.1, 38, 16], [2.2, 50, 22], [4.8, 53, 55],
-    [7.9, 46, 60], [11.6, 50, 54], [15.1, 43, 50], [19.02, 45, 48],
+    [7.9, 46, 60], [11.6, 50, 54], [15.1, 43, 50], [16.6, 54, 55],
+    [17.6, 54, 58], [18.75, 60, 61],
+    // Reverse angle, looking uphill. Follow the turn out of the shade,
+    // then leave space for the ski tips as the camera pans past.
+    [19.2, 54, 54], [20.18, 39, 46], [21.96, 45, 42], [24.3, 35, 40],
+    [25.95, 36, 41], [27.43, 54, 49], [27.95, 55, 50], [28.76, 40, 53],
+    [29.28, 45, 62], [29.86, 41, 60], [30.77, 50, 50],
   ];
   let frame = 0;
   function reframe() {
     const time = video.currentTime;
     const i = shots.findIndex(([end]) => time <= end);
+    if (i === 0) video.style.objectPosition = '';
     if (i > 0) {
       const [start, x, y] = shots[i - 1];
       const [end, toX, toY] = shots[i];
