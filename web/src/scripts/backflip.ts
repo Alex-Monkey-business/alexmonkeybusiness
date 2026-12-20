@@ -91,22 +91,35 @@ export function createBackflip(ctx: CanvasRenderingContext2D, grain: HTMLCanvasE
     joint(far ? 19 : -13, far ? -13 : 8, thigh);
     // Broad, low-contrast folds follow each joint. Keep the printed
     // fabric underneath, with less light on the leg behind the rider.
-    const fabric = far ? '#191b2a' : '#252434';
-    const fold = far ? '#302d39' : '#413a44';
-    const thighShape = 'M-35 3Q-35-26-8-27Q24-30 31-10Q39 14 34 37L36 47Q32 70 29 83C23 101-9 112-24 90Q-32 75-33 52L-31 45Q-39 27-35 3';
+    const fabric = far ? '#1b2031' : '#303144';
+    const fold = far ? '#2c2d40' : '#494554';
+    const shade = far ? '#101629' : '#202338';
+    const thighShape = 'M-34-1Q-34-25-10-26Q21-27 29-10Q39 19 33 43L36 51Q33 68 29 84C23 101-8 111-24 90L-30 75Q-33 63-31 55Q-38 32-34-1';
     paint(fabric, thighShape);
     c.save();
     c.clip(path(thighShape));
-    c.globalAlpha = .19;
+    c.globalAlpha = .095;
     c.scale(1.32, 1.04);
     piece(539, 560, 2.42, .26, 'M466 483Q494 417 591 378Q804 223 832 369L817 420L596 604Q460 674 466 483');
     c.restore();
-    paint(ink, 'M-31 0Q-27 30 3 43Q-16 39-23 32Q-19 62 8 78L-6 77L-19 92Q-34 69-29 45Q-37 23-31 0');
-    paint(fold, 'M-6-7Q17 4 24 27Q14 17 4 16Q19 25 30 48Q29 9-6-7M-12 32Q11 43 23 65Q4 46-12 32');
+    paint(shade, 'M-34-3Q-32 19-15 25L-25 24Q-25 49-10 70L-22 65L-20 87Q-32 75-31 55Q-38 31-34-3');
+    paint(fold, far
+      ? 'M4 1Q27 8 32 36Q25 24 21 24L27 44Q12 9 4 1'
+      : 'M-3 0Q28 6 32 36L21 17Q14 8-3 0M30 41Q33 64 23 76L25 61L10 65Q24 59 30 41');
+    if (!far) {
+      // The side pocket stays with the thigh, above the moving knee.
+      paint(shade, 'M-19 28Q-6 31 11 26L15 54Q3 62-15 59Z');
+      paint('#38394b', 'M-18 29Q-5 33 10 28L12 54Q-2 59-14 57Z');
+      paint(shade, 'M-19 29L11 26L12 35Q-1 43-18 39Z');
+      paint(fold, 'M-19 27Q-3 30 11 25L11 33Q-6 39-18 36Z');
+    }
     joint(0, 81, shin - thigh);
     paint(fabric, 'M-25-5Q-10-24 16-24Q32-24 32-5L29 16Q36 34 30 47L32 58L23 70Q0 76-27 68L-33 56L-30 44Q-38 24-25-5');
-    paint(ink, 'M-28 3Q-24 12-10 14L-24 15Q-17 31 9 32Q-12 38-26 28Q-22 43 3 51L-26 47L-16 56L-29 59Q-34 52-29 44Q-37 20-28 3');
-    paint(fold, 'M-6-15Q12-27 24-18Q31-14 28 5Q25-7 14-10Q18-5 18 4Q12-11-6-15M-7 12Q16 11 28 25Q12 17-7 12M5 37Q17 36 27 29Q22 40 5 37');
+    paint(shade, 'M-27 0Q-21 16-6 17L-20 18Q-26 39-9 45L-24 42L-15 54L-30 56L-30 44Q-37 21-27 0');
+    paint(fold, far
+      ? 'M4-18Q29-21 30-4Q23-13 4-18M27 6Q21 16 2 22Q21 21 27 6'
+      : 'M-1-18Q29-29 30-7L27 9Q19-14-1-18M29 17Q24 31 6 35Q22 34 28 27L21 43Q36 30 29 17');
+    paint(shade, 'M-29 41Q-15 52 15 45Q-12 54-29 41');
     joint(0, 77, ski - shin);
     boot();
     c.restore();
@@ -117,24 +130,31 @@ export function createBackflip(ctx: CanvasRenderingContext2D, grain: HTMLCanvasE
     c.restore();
   }
 
-  function coat(nod: number) {
+  function coat(nod: number, tuck: number) {
     joint(-47, -69, 0);
     piece(548, 123, -1.04, .226, 'M350 239Q322 113 460 77L587 11Q674-22 721 75L682 123L576 141L447 200Z');
     c.restore();
     // The knees cover the bottom of the jacket in the source painting.
     c.save();
     c.scale(1.21, 1);
-    const jacket = 'M-37-10Q-44-33-37-43Q-42-83-24-106L18-111Q43-90 35-46Q42-34 36-21C46 8 17 6-7 11Q-45 18-37-10';
+    // The shell hangs lower at the back and bunches above the lifted knee.
+    // Quantize the moving hem so the path cache stays bounded on repeated scrolls.
+    const front = 11 - Math.round(68 * tuck) / 4;
+    const jacket = `M-42 6Q-47-9-39-25L-42-32Q-37-39-37-43Q-42-83-24-106L18-111Q43-90 35-46Q42-34 36-21L40-13Q42 ${front-2} 34 ${front+1}C22 ${front + 6} 6 21-20 19Q-44 17-42 6Z`;
+    c.save();
+    c.translate(1,4);
+    paint('#121529aa', jacket);
+    c.restore();
     paint(rust, jacket);
     c.clip(path(jacket));
     paint(orange, 'M-30 0L-23-17L-31-10L-21-36L-31-60L-19-102L25-99L28-48L13-34L31-38L18-22L28-11L-7-2Z');
     piece(475, 340, -1.04, .35, 'M427 426L462 253L601 140Q690 105 746 161L821 286L769 298Q592 319 529 385L475 448Z');
-    // Round the hem over both hips, independent of the thigh angles.
-    paint('#d74208', 'M19-19Q36-25 37-44Q39-23 27-17L39-25Q33-12 11-8L29-19Z');
-    paint('#ff7920', 'M-16-5Q13-9 34-23Q25-12 8-8L21-9Q7-3-16-5');
-    paint('#86280d', 'M-39-12Q-29 3-2-7L-17 0Q6-5 35-16Q23-7 30-7L40-13L42 12L-40 19Z');
-    paint('#e9560b', 'M-39-11Q-35 7 1-1L25-9Q11 0-6 4L22 0Q-21 14-37 7Z');
-    paint('#ff8d25', 'M-38-10Q-30 5-8-2Q-33 10-38-10');
+    paint(rust, 'M-46-10Q-23-4 0-9L45-18V23H-46Z');
+    paint('#bc390b', `M-44-26Q-25-8 1-16L16-22L38-41L30-23L42-26L43 ${front}Q13 ${front+7} 0 17Q-24 23-44 10Z`);
+    paint('#ed500d', `M-41-24Q-34-16-11-13L-24-12Q-7-4 18-17L34-29L20-13L39-20Q31-10 18-8L37-11L38 ${front-3}Q17 ${front+1} 6 10L-8 12Q-22 19-38 10L-43 3L-29 5Q-41-5-41-24`);
+    paint('#ff7920','M-33-13Q-6-2 10-12L-3-3L-17 1L-6 5Q-22 5-33-13M15 0L30-7L24-1Z');
+    paint('#942e10','M-39-17Q-32-5-28 4L-17 10L-25 1L-26-11ZM-9-6L21-28L17-21L-6-4Z');
+    paint('#682411',`M31-26Q28-15 32-10L31 ${front+2}L29 ${front+2}Q31-13 28-16Z`);
     c.restore();
     paint(ink, 'M-14-101L-10-132L22-128L26-101Z');
     joint(8, -132, nod);
@@ -188,7 +208,7 @@ export function createBackflip(ctx: CanvasRenderingContext2D, grain: HTMLCanvasE
     paint(ink, 'M-42-13Q-12-41 42-26L41 15Q21 40-32 32Z');
     leg(false, thigh, shin, ski);
     joint(0, 0, lean);
-    coat(-.08 - .18 * reach + .24 * arc);
+    coat(-.08 - .18 * reach + .24 * arc, arc + .7 * landing);
     arm(false, .88 - .44 * arc + .18 * reach, -.19 - .25 * arc + .28 * reach - .45 * landing, pole - lean);
     c.restore();
 
