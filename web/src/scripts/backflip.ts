@@ -3,23 +3,37 @@
 // Cut from the paintings, facing right, in coordinates around the hip.
 type Painting = HTMLCanvasElement | HTMLImageElement;
 
-const keys = ['lean', 'nod', 'thigh', 'knee', 'ankle', 'split', 'near', 'elbow', 'far', 'farElbow', 'pole'] as const;
+const keys = ['torso', 'nod', 'thigh', 'shin', 'ski', 'cross', 'near', 'nearFore', 'nearPole', 'far', 'farFore', 'farPole'] as const;
 export type Pose = Record<(typeof keys)[number], number>;
 const pose = (...values: number[]) => Object.fromEntries(keys.map((key, i) => [key, values[i]])) as Pose;
 
-// Angles in radians. Zero hangs straight down (or stands straight up, for the
-// back); a negative thigh lifts the knee, a negative lean arches the back.
-const trick: [number, Pose][] = [
-  //          lean   nod  thigh  knee ankle split  near elbow   far farElbow pole
-  [0,    pose(.42,  -.2, -.72,  .95, -.25, .12,  .7,  -.5,  -.9,  -.5,  .9)],
-  [.16,  pose(-.02, -.3, -.1,   .3,  -.15, .1,   .2,  -.4, -1.7,  -.3,  .6)],
-  [.34,  pose(-.5,  -.5,  .42,  .1,  -.02, .24, 1.3,  -.15, -2.3, .1,  .7)],
-  [.6,   pose(-.56, -.55, .46,  .14, 0,    .3,  1.6,  -.1, -2.15, .1,   .75)],
-  [.76,  pose(-.05, .1,  -.25,  .5,  -.12, .16, 1.2,  -.3, -1.6,  -.3,  .5)],
-  [.9,   pose(.3,   .05, -.62,  .72, -.2,  .1,   .95, -.5, -1.3,  -.45, .5)],
-  [1,    pose(.42,  -.05, -.7,  .9,  -.2,  .08, 1,    -.6, -1.25, -.5,  .35)],
+// Traced from film of a real one, seen from the side. Degrees turned from
+// standing, the way the flip goes, so a whole turn ends on 360. The head and
+// arms are measured from the torso, everything else from the horizon. He
+// drifts off the lip in an open bow with his heels behind him, folds at the
+// knees upside down, then swings his legs under him late.
+const film: [number, Pose][] = [
+  // sec     torso nod thigh shin  ski cross  near fore pole  far fore pole
+  [3.6, pose(57,   5,  70,   42,  48,   8,  -10,  10,  10,  -5,  10,   5)],
+  [3.8, pose(90,  10, 100,   43,  50,  12,  -19,  -5,  -5, -10,   0,  -8)],
+  [4.2, pose(114, 15, 120,   51,  57,  16,  -20,  -5,   3,  -5,   5,  25)],
+  [4.8, pose(135, 20, 143,   69,  73,  19,  -28, -15,  14,  15,  30,  70)],
+  [5.2, pose(153, 25, 162,   80,  86,  19,  -34, -18,  22,  22,  35, 112)],
+  [5.6, pose(167, 28, 182,   91, 102,  15,  -44,  -5,  36,  26,  32, 145)],
+  [6,   pose(180, 30, 200,  108, 122,  13,  -50,  20,  50,  28,  26, 166)],
+  [6.4, pose(195, 32, 225,  138, 150,   7,  -50,  48,  69,  34,  34, 181)],
+  [6.8, pose(208, 34, 250,  166, 178,   4,  -45,  66,  95,  40,  40, 195)],
+  [7.2, pose(229, 34, 282,  193, 203,   3,  -36,  76, 130,  40,  45, 213)],
+  [7.5, pose(248, 30, 310,  213, 223,   3,  -14,  80, 165,  42,  47, 235)],
+  [7.9, pose(262, 28, 333,  240, 248,   4,   28,  82, 205,  48,  52, 262)],
+  [8.25, pose(271, 24, 343,  262, 269,   3,   48,  70, 236,  46,  52, 290)],
+  [8.4, pose(283, 18, 357,  285, 290,   2,   40,  54, 256,  46,  56, 315)],
+  [8.55, pose(303, 10, 369,  319, 325,   2,    8,  28, 276,  50,  68, 345)],
+  [9,   pose(334,  2, 376,  348, 359,   3,  -38,  -8, 296,  58,  88, 380)],
 ];
-const crouch = pose(.72, -.3, -1.15, 1.55, -.4, .06, 1.15, -.7, -1.2, -.6, .15);
+// Give the drift off the lip a little more of the scroll than it had on film.
+const trick = film.map(([at, p]) => [((at - 3.6) / 5.4) ** .85, p] as const);
+const crouch = pose(320, 12, 425, 336, 360, 3, -66, -26, 284, 69, 103, 393);
 
 /** Where his body is at `u` of the flight, one smooth curve through the poses. */
 export function flight(u: number): Pose {
@@ -27,8 +41,10 @@ export function flight(u: number): Pose {
   while (i < trick.length - 2 && u > trick[i + 1][0]) i++;
   const [t0, a] = trick[i], [t1, b] = trick[i + 1];
   const span = t1 - t0, s = Math.max(0, Math.min(1, (u - t0) / span));
-  const slope = (j: number, key: keyof Pose) => j <= 0 || j >= trick.length - 1 ? 0
-    : (trick[j + 1][1][key] - trick[j - 1][1][key]) / (trick[j + 1][0] - trick[j - 1][0]);
+  const slope = (j: number, key: keyof Pose) => {
+    const from = Math.max(0, j - 1), to = Math.min(trick.length - 1, j + 1);
+    return (trick[to][1][key] - trick[from][1][key]) / (trick[to][0] - trick[from][0]);
+  };
   const out = {} as Pose;
   for (const key of keys) {
     out[key] = (1 + 2 * s) * (1 - s) ** 2 * a[key] + s * s * (3 - 2 * s) * b[key]
@@ -44,16 +60,17 @@ export function absorb(amount: number): Pose {
   return out;
 }
 
-// His centre of mass, seen from the hip.
+const rad = Math.PI / 180;
+
+// His centre of mass, seen from the hip, in the direction he is facing.
 function weight(p: Pose): [number, number] {
-  const shin = p.thigh + p.knee;
-  return [33 * Math.sin(p.lean) - 27 * Math.sin(p.thigh) - 14 * Math.sin(shin),
-    -33 * Math.cos(p.lean) + 27 * Math.cos(p.thigh) + 14 * Math.cos(shin)];
+  return [-33 * Math.sin(p.torso * rad) + 27 * Math.sin(p.thigh * rad) + 14 * Math.sin(p.shin * rad),
+    -33 * Math.cos(p.torso * rad) + 27 * Math.cos(p.thigh * rad) + 14 * Math.cos(p.shin * rad)];
 }
 
 /** From his weight down to the snow, as a share of his size. */
 export function stance(p: Pose) {
-  return (88 * Math.cos(p.thigh) + 88 * Math.cos(p.thigh + p.knee) + 42 - weight(p)[1]) / 400;
+  return (88 * Math.cos(p.thigh * rad) + 88 * Math.cos(p.shin * rad) + 42 - weight(p)[1]) / 400;
 }
 
 export function createBackflip(ctx: CanvasRenderingContext2D, rider: Painting, desk: Painting) {
@@ -208,18 +225,21 @@ export function createBackflip(ctx: CanvasRenderingContext2D, rider: Painting, d
     c.restore();
   }
 
-  /** Draw him `size` wide with his weight at x, y, turned by `turn`. */
-  return (p: Pose, x: number, y: number, size: number, turn: number) => {
-    const shin = p.thigh + p.knee, ski = shin + p.ankle;
+  /** Draw him `size` wide with his weight at x, y. */
+  return (p: Pose, x: number, y: number, size: number) => {
+    // The pieces face right and are mirrored on the way out, so turn them back.
+    const lean = -p.torso * rad;
+    const reach = (far: boolean, upper: number, fore: number, pole: number) =>
+      arm(far, -upper * rad, -fore * rad, -pole * rad - lean);
     c.clearRect(-400, -400, 800, 800);
-    joint(0, 0, p.lean);
-    arm(true, p.far, p.far + p.farElbow, p.far + p.farElbow + p.pole + .35);
+    joint(0, 0, lean);
+    reach(true, p.far, p.farFore, p.farPole);
     c.restore();
-    leg(true, p.thigh - p.split, shin - p.split * .7, ski - p.split * .5);
-    leg(false, p.thigh, shin, ski);
-    joint(0, 0, p.lean);
-    coat(p.nod, Math.max(0, Math.min(1, -p.thigh)));
-    arm(false, p.near, p.near + p.elbow, p.near + p.elbow + p.pole);
+    leg(true, -(p.thigh + p.cross * .3) * rad, -(p.shin + p.cross) * rad, -(p.ski + p.cross * 1.2) * rad);
+    leg(false, -p.thigh * rad, -p.shin * rad, -p.ski * rad);
+    joint(0, 0, lean);
+    coat(-p.nod * rad, Math.max(0, Math.min(1, (p.thigh - p.torso) / 75)));
+    reach(false, p.near, p.nearFore, p.nearPole);
     c.restore();
 
     // Turn about his centre of mass, so opening up doesn't bend the flight.
@@ -228,7 +248,6 @@ export function createBackflip(ctx: CanvasRenderingContext2D, rider: Painting, d
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(-scale, scale);
-    ctx.rotate(turn);
     ctx.drawImage(layer, -400 - cx, -400 - cy, 800, 800);
     ctx.restore();
   };

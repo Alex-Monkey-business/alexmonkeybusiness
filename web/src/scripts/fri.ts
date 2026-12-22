@@ -13,7 +13,7 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const secondJump = .82;
 const pace = 4.25;
 const takeOff = pace * (.29 + .71 * secondJump);
-const touchDown = takeOff + 1.25;
+const touchDown = takeOff + 1.6;
 function ease(from: number, to: number, value: number) {
   const t = clamp((value - from) / (to - from));
   return t * t * (3 - 2 * t);
@@ -238,20 +238,18 @@ export async function start() {
   }
 
   /** Stand him on his skis at x, y. */
-  function figure(p: Pose, x: number, y: number, size: number, turn: number) {
+  function figure(p: Pose, x: number, y: number, size: number) {
     second ??= createBackflip(ctx, rider, desk);
-    second(p, x, y - size * stance(p), size, turn);
+    second(p, x, y - size * stance(p), size);
   }
 
-  // Laid out all the way round: he opens up off the kicker, hangs there with
-  // his back arched and arms out, and only finds his feet over the landing.
   function flip(u: number) {
     const size = reach();
     const [toX, ground] = landing();
-    // Quickest off the kicker, so he hangs over the mountain, whole in frame.
-    const x = mix(w + size * .45, toX, 1 - (1 - u) ** (portrait ? 2 : 1.7));
-    const y = mix(h * .74, ground - size * stance(flight(1)), u) - 4 * h * .195 * u * (1 - u);
-    const spin = mix(u, ease(.06, .98, u), .7);
+    // The camera catches up with him as he comes into the picture, so the
+    // drift off the lip happens where we can see it.
+    const x = mix(w + size * .5, toX, 1 - (1 - u) ** (portrait ? 2.6 : 2.2));
+    const y = mix(h * .7, ground - size * stance(flight(1)), u) - 4 * h * .145 * u * (1 - u);
     ctx.save();
     ctx.globalAlpha = .3 * ease(.5, 1, u);
     ctx.fillStyle = '#6f7fd0';
@@ -260,7 +258,7 @@ export async function start() {
     ctx.fill();
     ctx.restore();
     second ??= createBackflip(ctx, rider, desk);
-    second(flight(u), x, y, size * mix(.74, 1, u), mix(-.3, .06 - Math.PI * 2, spin));
+    second(flight(u), x, y, size * mix(.77, 1, u));
   }
 
   // Two grooves pressed into the painted snow, in the colours of the tracks
@@ -323,7 +321,7 @@ export async function start() {
       ctx.beginPath();
       ctx.rect(-w, -h, w * 3, h + y + size * .035);
       ctx.clip();
-      figure(absorb(sink), x, y + size * .13 * sink, size, .06 - .05 * ease(.06, .2, q));
+      figure(absorb(sink), x, y + size * .13 * sink, size);
       ctx.restore();
       powder.wake(q, x, y, size);
     }
