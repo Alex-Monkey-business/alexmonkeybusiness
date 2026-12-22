@@ -74,11 +74,11 @@ export function createPowder(ctx: CanvasRenderingContext2D) {
   const random = sequence(2013);
   // The burst leaves the skis in a low fan, most of it back up the track.
   const puffs = Array.from({ length: 76 }, (_, i) => {
-    const wide = random();
+    const dx = (random() - .36) * (.35 + random());
     return {
       art: i, front: i % 5 < 3,
-      birth: random() * .3, turn: random() * TAU, spin: (random() - .5) * 1.5,
-      dx: (random() - .36) * (.35 + wide), dy: -Math.pow(random(), 1.25) * (.16 + .5 * (1 - wide)),
+      birth: random() ** 1.7 * .3, turn: random() * TAU, spin: (random() - .5) * 1.5,
+      dx, dy: -(random() ** .8) * (.1 + .3 * Math.exp(-(((dx - .06) / .34) ** 2))),
       size: .18 + random() * .27, life: .5 + random() * .24,
     };
   });
@@ -87,7 +87,7 @@ export function createPowder(ctx: CanvasRenderingContext2D) {
   }));
 
   /** q: 0 at touchdown, 1 when the air is clear. (x, y) follows the skis. */
-  function burst(q: number, front: boolean, w: number, h: number, at: (q: number) => [number, number]) {
+  function burst(q: number, front: boolean, w: number, h: number, at: (q: number) => readonly [number, number, ...number[]]) {
     if (q <= 0 || q >= 1) return;
     const reach = Math.min(w * 1.1, h * 1.25);
     ctx.save();

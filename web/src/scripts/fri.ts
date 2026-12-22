@@ -1,6 +1,6 @@
 import { coffeeSteam } from './coffeeSteam';
 import { createAir } from './air';
-import { createBackflip, move, stance } from './backflip';
+import { createBackflip, give, land, move, stance } from './backflip';
 import { createPowder, prepare, sequence } from './powder';
 import { createRider } from './rider';
 
@@ -15,7 +15,7 @@ const pace = 4.25;
 const takeOff = pace * (.29 + .71 * secondJump);
 const flight = 2.8;
 const touchDown = takeOff + flight;
-const runOut = 1.5;
+const runOut = 1.7;
 function ease(from: number, to: number, value: number) {
   const t = clamp((value - from) / (to - from));
   return t * t * (3 - 2 * t);
@@ -248,13 +248,16 @@ export async function start() {
   // the other way, turns over once and lands in the snow in front of us.
   const reach = () => portrait ? w * .74 : Math.min(w * .42, h * .62);
   const landing = (): [number, number] => portrait ? [w * .52, h * .71] : [w * .45, h * .77];
-  /** The line he rides out on after touchdown. He leaves at the speed he
-      landed with and picks up as he comes past us. */
-  function line(q: number): [number, number] {
+  // Gone from the picture this far into the run-out.
+  const exit = .36;
+  /** The line he rides out on after touchdown, and how steep it is. He leaves
+      at the speed he landed with and picks up as he comes past us. */
+  function line(q: number): [number, number, number] {
     const [x, y] = landing();
-    const gone = q / .32, far = x + reach() * .75;
-    const start = Math.min(.8, pass(1)[1] * .32 * runOut / flight / far);
-    return [x - far * (start * gone + (1 - start) * gone * gone), y + h * (.05 * gone + .07 * gone * gone)];
+    const gone = q / exit, far = x + reach() * .75;
+    const start = Math.min(.8, pass(1)[1] * exit * runOut / flight / far);
+    const way = start * gone + (1 - start) * gone * gone;
+    return [x - far * way, y + far * (.09 * way + .05 * way * way), Math.atan(.09 + .1 * way)];
   }
 
   /** Where the camera looks. It follows the first skier out to the right,
@@ -279,7 +282,9 @@ export async function start() {
     const size = reach(), ground = landing()[1];
     const [x] = pass(u);
     // Most of the height is the camera's: he only rises a little in the frame.
-    const y = mix(h * .74, ground - size * stance(move(1)), u) - 4 * h * .125 * u * (1 - u);
+    // Then he drops out of it, fast enough that his legs have work to do.
+    const met = ground - size * stance(move(1)), top = met - size * .33;
+    const y = top + (h * .74 - top) * (1 - u) ** 2.2 + size * .33 * clamp((u - .79) / .21) ** 3;
     ctx.save();
     ctx.globalAlpha = .3 * ease(.6, 1, u);
     ctx.fillStyle = '#6f7fd0';
@@ -294,7 +299,7 @@ export async function start() {
   // Two grooves pressed into the painted snow, in the colours of the tracks
   // already there. They stay: the last thing on the page is where he went.
   function tracks(q: number) {
-    const end = Math.min(q, .32);
+    const end = Math.min(q, exit);
     if (end <= 0) return;
     const size = reach(), steps = 40;
     const groove = (side: number, lift: number, thick: number, color: string, alpha: number) => {
@@ -302,7 +307,7 @@ export async function start() {
       for (let i = 0; i <= steps; i++) {
         const at = end * i / steps, near = 1 + at * 5;
         const [x, y] = line(at);
-        const wide = size * thick * near * Math.min(1, i / 9 + .06, q < .32 ? (steps - i) / 8 : 1) * (1 + .16 * Math.sin(i * 2.1 + side));
+        const wide = size * thick * near * Math.min(1, i / 9 + .06, q < exit ? (steps - i) / 8 : 1) * (1 + .16 * Math.sin(i * 2.1 + side));
         const mid = y + size * (.004 + side * .034 + lift) * near;
         top.push([x + size * .12, mid - wide]);
         low.unshift([x + size * .12, mid + wide]);
@@ -324,7 +329,7 @@ export async function start() {
     const random = sequence(71);
     ctx.fillStyle = '#8f9bdc';
     for (let i = 0; i < 90; i++) {
-      const at = random() * .32, side = random(), away = random() ** 2, r = .5 + random();
+      const at = random() * exit, side = random(), away = random() ** 2, r = .5 + random();
       if (at > end) continue;
       const [x, y] = line(at), near = 1 + at * 5;
       ctx.globalAlpha = .75 - .5 * away;
@@ -337,26 +342,32 @@ export async function start() {
   }
 
   function ride(q: number) {
-    const veil = ease(.12, .38, q) * (1 - ease(.42, .84, q));
+    const veil = ease(.17, .41, q) * (1 - ease(.45, .85, q));
     // Nothing behind a closed curtain needs painting.
     if (veil > .98) return powder.veil(veil, w, h, q);
     tracks(q);
     powder.burst(q, false, w, h, line);
-    if (q < .32) {
+    if (q < exit) {
       const size = reach() * (1 + .19 * q + 1.2 * q * q);
-      const [x, y] = line(q);
-      // His weight keeps falling while the snow takes the skis, then he
-      // planes up again as they run.
-      const sink = (1 - Math.exp(-q * 34)) * (1 - .5 * ease(.08, .26, q));
-      const pose = move(1 + q * runOut / flight);
+      const [x, y, slope] = line(q);
+      const pose = land(q, 1 + q * runOut / flight, slope * 180 / Math.PI);
       second ??= createBackflip(ctx, rider, desk);
       ctx.save();
+      ctx.save();
+      // Whatever has sunk below the surface is out of sight.
+      ctx.translate(x, y + size * .035);
+      ctx.rotate(-slope);
       ctx.beginPath();
-      ctx.rect(-w, -h, w * 3, h + y + size * .035);
-      ctx.clip();
-      second(pose, x, y + size * (.12 * sink - stance(pose)), size);
+      ctx.rect(-w * 2, -h * 3, w * 4, h * 3);
       ctx.restore();
-      powder.wake(q, x, y, size);
+      ctx.clip();
+      second(pose, x, y + size * (.075 * give(q) - stance(pose)), size);
+      ctx.restore();
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(-slope);
+      powder.wake(q, 0, 0, size);
+      ctx.restore();
     }
     powder.burst(q, true, w, h, line);
     powder.veil(veil, w, h, q);
@@ -376,6 +387,13 @@ export async function start() {
     peakX = peak;
     peakY = h * (headroom + view.up);
     ctx.save();
+    if (settled > 0 && settled < exit) {
+      // The camera feels it too.
+      const [x, y] = landing(), punch = 1 + .022 * give(settled) * (1 - ease(.08, exit, settled));
+      ctx.translate(x, y);
+      ctx.scale(punch, punch);
+      ctx.translate(-x, -y);
+    }
     if (view.lean) {
       // Come in just far enough that the corners stay covered.
       const turn = Math.abs(view.lean), cover = Math.cos(turn) + Math.sin(turn) * Math.max(w / h, h / w);

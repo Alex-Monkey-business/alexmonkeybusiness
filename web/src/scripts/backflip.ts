@@ -13,23 +13,23 @@ const motion = [
   [76, 17, 6, 88, 39, 45, 6, -15, 1, -2, -12, -1, -9],
   [107, 27, 10, 115, 48, 54, 11, -19, -9, 0, -9, 3, 13],
   [134, 28, 16, 141, 66, 70, 13, -26, -12, 12, 10, 23, 67],
-  [159, 17, 22, 169, 85, 91, 13, -39, -5, 28, 23, 32, 127],
+  [158, 17, 22, 169, 85, 91, 13, -39, -5, 28, 23, 32, 127],
   [179, -2, 26, 198, 108, 119, 9, -49, 19, 48, 29, 29, 166],
   [194, -15, 26, 226, 138, 150, 6, -49, 47, 70, 34, 32, 184],
   [210, -21, 25, 254, 168, 180, 4, -43, 66, 97, 38, 39, 196],
   [231, -24, 24, 284, 194, 205, 3, -29, 77, 131, 40, 44, 214],
   [252, -25, 22, 315, 221, 231, 3, 2, 82, 176, 44, 49, 241],
-  [270, -25, 19, 341, 255, 263, 3, 34, 73, 224, 46, 54, 281],
-  [289, -22, 14, 357, 290, 295, 3, 40, 49, 259, 46, 59, 321],
-  [308, -14, 9, 362, 318, 323, 3, 20, 27, 274, 49, 66, 345],
-  [333, -10, 4, 378, 348, 360, 3, -25, -1, 291, 58, 86, 377],
-  [334, -22, 6, 404, 344, 368, 3, -52, -14, 295, 66, 100, 392],
-  [323, -34, 10, 420, 330, 360, 3, -57, -17, 288, 69, 103, 392],
-  [322, -33, 11, 417, 330, 358, 3, -55, -16, 287, 68, 100, 391],
-  [328, -25, 10, 403, 339, 362, 3, -50, -13, 291, 65, 96, 389],
-  [333, -20, 8, 393, 345, 364, 3, -47, -9, 294, 63, 93, 388],
-  [333, -21, 8, 392, 343, 362, 3, -46, -8, 293, 62, 92, 386],
-  [328, -28, 9, 401, 334, 355, 3, -46, -8, 288, 62, 92, 384],
+  [270, -25, 19, 340, 255, 263, 3, 35, 73, 225, 46, 53, 281],
+  [289, -22, 14, 357, 290, 295, 3, 39, 49, 258, 47, 59, 320],
+  [309, -17, 9, 366, 317, 324, 3, 13, 25, 275, 50, 69, 348],
+  [333, -11, 4, 381, 348, 358, 3, -27, -2, 291, 58, 87, 378],
+  [341, -11, 3, 388, 358, 370, 3, -44, -12, 298, 63, 95, 391],
+  [333, -13, 5, 386, 349, 360, 3, -39, -7, 294, 63, 92, 387],
+  [329, -14, 6, 384, 343, 354, 3, -37, -4, 291, 62, 90, 384],
+  [331, -14, 6, 385, 344, 355, 3, -41, -6, 292, 62, 91, 386],
+  [333, -14, 6, 386, 346, 357, 3, -44, -7, 293, 62, 93, 387],
+  [333, -14, 6, 385, 345, 357, 3, -43, -6, 292, 62, 92, 386],
+  [328, -15, 7, 384, 342, 353, 3, -37, -4, 291, 62, 89, 384],
 ];
 const perFlight = 12;
 
@@ -43,6 +43,30 @@ export function move(u: number): Pose {
 }
 
 const rad = Math.PI / 180;
+
+// Folded over his skis, with the snow up to his knees.
+const folded: Partial<Pose> = { torso: 316, bend: -36, thigh: 432, shin: 331 };
+const thrown: Partial<Pose> = { nod: 20, near: -66, nearFore: -34, nearPole: 276, far: 50, farFore: 74, farPole: 372 };
+const bottom = .105;
+
+/** How far his legs have given, `q` after touchdown. They stop him the way a
+    spring would, starting at the speed he fell with, and then let him up. */
+export function give(q: number) {
+  if (q <= 0) return 0;
+  if (q < bottom) return Math.sin(q / bottom * Math.PI / 2);
+  return .36 + .32 * (1 + Math.cos(Math.PI * Math.min(1, (q - bottom) / .23)));
+}
+
+/** His body from touchdown on. `u` is the time in flights, `slope` the fall
+    of the snow in degrees. Head and arms arrive after the legs. */
+export function land(q: number, u: number, slope: number): Pose {
+  const pose = move(u), legs = give(q), arms = (give(q - .02) + give(q - .035) + give(q - .05)) / 3;
+  for (const [to, by] of [[folded, legs], [thrown, arms]] as const) {
+    for (const key of Object.keys(to) as (keyof Pose)[]) pose[key] += (to[key]! - pose[key]) * by;
+  }
+  pose.ski += (360 - slope - pose.ski) * (1 - Math.exp(-q * 60));
+  return pose;
+}
 
 // His centre of mass, seen from the hip, in the direction he is facing.
 function weight(p: Pose): [number, number] {
