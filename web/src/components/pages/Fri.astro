@@ -14,8 +14,10 @@ const linkedin = contact.find(c => c.key === 'linkedin')!;
 const x = contact.find(c => c.key === 'x')!;
 const lang = langFromUrl(Astro.url);
 const english = lang === 'en';
-const lab = Astro.url.pathname.startsWith('/lab/');
-const title = lab ? 'Fri · Alex Monkey Business' : 'Alex Monkey Business';
+const title = 'Alex Monkey Business';
+const description = english
+  ? 'A mountain, an old computer and a powder alert. Scroll in.'
+  : 'Et fjell, en gammel datamaskin og et pudder-varsel. Scroll inn.';
 const canonical = new URL(path(lang, '/'), Astro.site).href;
 const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
 ---
@@ -24,23 +26,28 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    {lab && <meta name="robots" content="noindex, follow" />}
+    <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
-    {!lab && LANGS.map(l => <link rel="alternate" hreflang={HTML_LANG[l]} href={new URL(path(l, '/'), Astro.site).href} />)}
-    {!lab && <link rel="alternate" hreflang="x-default" href={Astro.site?.href} />}
+    {LANGS.map(l => <link rel="alternate" hreflang={HTML_LANG[l]} href={new URL(path(l, '/'), Astro.site).href} />)}
+    <link rel="alternate" hreflang="x-default" href={Astro.site?.href} />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:locale" content={english ? 'en_US' : 'nb_NO'} />
     <meta property="og:image" content={card} />
+    <meta property="og:image:width" content="1672" />
+    <meta property="og:image:height" content="941" />
     <meta property="og:image:alt" content={english ? 'Ski tracks below the Matterhorn' : 'Skispor under Matterhorn'} />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content={card} />
     <meta name="theme-color" content="#f6e4cc" media="(orientation: portrait)" />
     <meta name="theme-color" content="#063598" media="(orientation: landscape)" />
-    <link rel="icon" href="/brand/icons/favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href="/brand/icons/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/brand/icons/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/brand/icons/apple-touch-icon.png" />
     <link rel="preload" as="font" type="font/woff2" href={titleFont} crossorigin="anonymous" />
-    {['summit', 'freeride', 'forest', 'chair', 'skier', 'skis'].map(name =>
+    {['summit', 'freeride', 'forest', 'chair', 'skier', 'skis', 'rider'].map(name =>
       <link rel="preload" as="image" href={`/assets/fri/preview/${name}.webp`} />
     )}
     <title>{title}</title>
@@ -49,6 +56,7 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
     <main id="start" class="loading">
       <div class="stage">
         <canvas aria-hidden="true"></canvas>
+        <canvas class="air" aria-hidden="true"></canvas>
         <DeskDetails />
       </div>
       <div class="controls">
@@ -61,18 +69,14 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
           {english ? 'Scroll in' : 'Scroll inn'}
         </a>
         <footer>
-          <div class="links">
-            <a href={phone.href}><AlpineIcon name="phone" />{phone.value}</a>
-            <a href={email.href}><AlpineIcon name="email" />{email.value}</a>
-          </div>
-          <div class="profiles">
-            <a href={x.href} target="_blank" rel="noopener noreferrer me" aria-label={`X · ${x.value}`}>
-              <AlpineIcon name="x" />{x.value}
-            </a>
-            <a href={linkedin.href} target="_blank" rel="noopener noreferrer me">
-              <AlpineIcon name="linkedin" />LinkedIn
-            </a>
-          </div>
+          <a href={phone.href}><AlpineIcon name="phone" />{phone.value}</a>
+          <a href={email.href}><AlpineIcon name="email" />{email.value}</a>
+          <a class="x" href={x.href} target="_blank" rel="noopener noreferrer me" aria-label={`X · ${x.value}`}>
+            <AlpineIcon name="x" /><span>{x.value}</span>
+          </a>
+          <a class="linkedin" href={linkedin.href} target="_blank" rel="noopener noreferrer me" aria-label="LinkedIn">
+            <AlpineIcon name="linkedin" /><span>{linkedin.value}</span>
+          </a>
           <a class="back" href="#start">
             <svg aria-hidden="true" width="14" height="16" viewBox="0 0 14 16" fill="none">
               <path d="M7 15V2M1 8l6-6 6 6" stroke="currentColor" stroke-width="2"/>
@@ -85,8 +89,10 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
       <div id="kontakt"></div>
     </main>
     <script>
+      import { startSporing } from '../../lib/sporing.js';
       import { start } from '../../scripts/fri';
-    start().catch(console.error).finally(() => document.querySelector('main')!.classList.remove('loading'));
+      startSporing({ prosjekt: 'alexmonkeybusiness', feil: true });
+      start().catch(console.error).finally(() => document.querySelector('main')!.classList.remove('loading'));
     </script>
   </body>
 </html>
@@ -110,7 +116,7 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
   main { position: relative; }
   /* Only the controls follow the browser bars. The scroll distance and
      the backing surface stay constant while the visible height changes. */
-  main:is(.loading, .ready) { height: calc(490svh + 100dvh); }
+  main:is(.loading, .ready) { height: calc(600svh + 100dvh); }
   #inn, #kontakt { position: absolute; top: 201svh; }
   #kontakt { top: auto; bottom: 0; }
   .stage, .controls {
@@ -167,14 +173,12 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
     align-items: center;
     gap: 1.8em;
     color: var(--ink);
-    font-size: clamp(14px, 1.05vw, 17px);
+    font-size: clamp(16px, 1.3vw, 22px);
     font-weight: 550;
     text-shadow: 0 1px 4px #fff5df, 0 0 2px #fff5df;
     white-space: nowrap;
   }
-  .links, .profiles { display: flex; align-items: center; }
-  .links { gap: 1.8em; }
-  .profiles { margin-left: auto; gap: 1.4em; }
+  .x { margin-left: auto; }
   footer a { gap: .4em; }
   footer a :global(svg) {
     width: 1.75em;
@@ -188,9 +192,10 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
     font-style: italic;
   }
   .back svg { width: 14px; height: 1em; }
-  .ready footer, .loading footer { visibility: hidden; }
+  .ready footer, .loading footer { opacity: 0; pointer-events: none; }
+  .air { pointer-events: none; }
   @media (scripting: none) {
-    .loading footer { visibility: visible; }
+    .loading footer { opacity: 1; pointer-events: auto; }
     main.loading { height: 100dvh; }
     .stage { background: #063598 url('/assets/fri/summit.webp') center / cover; }
   }
@@ -200,10 +205,19 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
     .cue { bottom: 2%; }
   }
   @media (max-width: 800px) {
-    footer { flex-wrap: wrap; gap: 0; font-size: clamp(12px, 3.45vw, 15px); }
-    .links { width: 100%; flex-wrap: wrap; justify-content: space-between; gap: 0 .8em; }
-    .profiles { margin-left: 0; gap: 1em; }
-    .back { margin-left: auto; }
+    footer {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 0 .5em;
+      font-size: clamp(12.5px, 3.9vw, 19px);
+    }
+    /* The flags carry their own names here; the words are in the labels. */
+    :is(.x, .linkedin) span { display: none; }
+    :is(.x, .linkedin) { margin: 0; min-width: 44px; justify-content: center; grid-row: 1; }
+    .x { grid-column: 2; }
+    .linkedin { grid-column: 3; margin-right: -10px; }
+    footer a:first-child { grid-area: 1 / 1; }
+    .back { grid-area: 2 / 2 / auto / span 2; justify-self: end; }
   }
   @media (max-width: 360px) {
     footer { inset-inline: 12px; }

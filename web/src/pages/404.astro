@@ -1,0 +1,76 @@
+---
+import '@fontsource-variable/archivo/standard-italic.css';
+---
+<!doctype html>
+<html lang="nb-NO">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#052fb0" />
+    <link rel="icon" href="/brand/icons/favicon.svg" />
+    <title>Off piste · Alex Monkey Business</title>
+  </head>
+  <body>
+    <!-- "Off piste" reads the same in both languages the site speaks. -->
+    <h1>Off<br />piste</h1>
+    <img src="/assets/fri/rider.webp" width="1536" height="1024" alt="" />
+    <a href="/">Alex Monkey Business
+      <svg width="26" height="18" viewBox="0 0 26 18" fill="none" aria-hidden="true"><path d="M0 9h23M15 1l8 8-8 8" stroke="currentColor" stroke-width="2.4"/></svg>
+    </a>
+  </body>
+</html>
+
+<style>
+  body {
+    margin: 0;
+    height: 100svh;
+    overflow: hidden;
+    position: relative;
+    background: #052fb0;
+    color: #fff4dc;
+    font: italic 750 clamp(17px, 1.3vw, 24px) 'Archivo Variable', sans-serif;
+    letter-spacing: -.025em;
+    --pad: clamp(21px, 4vw, 94px);
+  }
+  h1 {
+    position: absolute;
+    left: var(--pad);
+    top: 14svh;
+    margin: 0;
+    font-size: min(21vw, 30svh);
+    font-weight: 900;
+    font-stretch: 94%;
+    letter-spacing: -.075em;
+    line-height: .82;
+    transform: rotate(-5deg);
+    transform-origin: left center;
+    text-shadow: 0 .025em 0 #112560;
+  }
+  /* Upside down, halfway out of the picture. */
+  img {
+    position: absolute;
+    width: min(74vw, 118svh);
+    height: auto;
+    right: -7vw;
+    bottom: -4svh;
+    transform: rotate(158deg);
+  }
+  a {
+    position: absolute;
+    left: var(--pad);
+    bottom: clamp(22px, 5svh, 80px);
+    display: inline-flex;
+    align-items: center;
+    gap: .6em;
+    min-height: 44px;
+    color: inherit;
+    text-decoration: none;
+  }
+  a:hover { text-decoration: underline; text-underline-offset: 4px; }
+  a:focus-visible { outline: 3px solid #ff661d; outline-offset: 4px; }
+  @media (max-aspect-ratio: 1/1) {
+    h1 { font-size: 32vw; }
+    img { width: 118vw; right: -30vw; bottom: 17svh; }
+  }
+</style>

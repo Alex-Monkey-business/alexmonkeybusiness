@@ -1,11 +1,18 @@
 import { coffeeSteam } from './coffeeSteam';
-import { createBackflip } from './backflip';
+import { createAir } from './air';
+import { createPowder, prepare, sequence } from './powder';
+import { createRider } from './rider';
 
 // A scroll-controlled camera in two spaces. The second view first occupies
 // just the glass of the CRT, then fills the viewport as we approach it.
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+// Where each act ends, in screen heights scrolled. The flip gets its own
+// stretch, and the landing gets the rest of the page.
 const secondJump = .82;
+const pace = 4.25;
+const takeOff = pace * (.29 + .71 * secondJump);
+const touchDown = takeOff + 1.25;
 function ease(from: number, to: number, value: number) {
   const t = clamp((value - from) / (to - from));
   return t * t * (3 - 2 * t);
@@ -18,6 +25,7 @@ export async function start() {
   const canvas = main.querySelector('canvas')!;
   const ctx = canvas.getContext('2d', { alpha: false })!;
   if (!ctx) return;
+  const air = createAir(main.querySelector<HTMLCanvasElement>('.air')!);
   const title = main.querySelector('h1')!;
   const details = stage.querySelector<HTMLElement>('.desk-details')!;
   const play = controls.querySelector<HTMLButtonElement>('.play-film')!;
@@ -36,7 +44,7 @@ export async function start() {
   };
   // Both resolutions use the same camera and hit areas. The ridge and skier
   // masks are in original pixel coordinates, so normalize those two previews.
-  const names = ['summit', 'freeride', 'forest', 'chair', 'skier', 'skis'];
+  const names = ['summit', 'freeride', 'forest', 'chair', 'skier', 'skis', 'rider'];
   const preview = await Promise.all(names.map(name => load(name, true).catch(() => load(name))));
   function originalSize(image: HTMLImageElement, width: number, height: number) {
     const copy = document.createElement('canvas');
@@ -47,12 +55,16 @@ export async function start() {
   }
   let mountain: HTMLCanvasElement | HTMLImageElement = originalSize(preview[0], 1672, 941);
   let skier: HTMLCanvasElement | HTMLImageElement = originalSize(preview[4], 1536, 1024);
+  let rider: HTMLCanvasElement | HTMLImageElement = originalSize(preview[6], 1536, 1024);
   let [, desk, trees, chair, , skis] = preview;
   main.classList.add('ready');
 
+  let peakX = 0, peakY = 0;
   let w = 0, h = 0, length = 0, portrait = false, openingHeight = 0;
   let position = 0, mouseX = 0, mouseY = 0, dx = 0, dy = 0;
   let frame = 0, last = 0;
+  // The chair hangs from the cable: scrolling pushes it, then it swings out.
+  let sway = 0, swing = 0, chairShown = false;
 
   // Keep the opening poster's paper texture outside the monitor.
   const backdrop = document.createElement('canvas');
@@ -142,7 +154,12 @@ export async function start() {
     ctx.strokeStyle = '#142246';
     ctx.lineWidth = Math.max(1, size * .012);
     ctx.stroke();
-    ctx.drawImage(chair, x - size / 2, y - size * .036, size, size * 1.5);
+    chairShown = true;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(sway);
+    ctx.drawImage(chair, -size / 2, -size * .036, size, size * 1.5);
+    ctx.restore();
   }
 
   function office(t: number) {
@@ -180,68 +197,9 @@ export async function start() {
     return { x, y, unit };
   }
 
-  // Joint locations in the original 1536 × 1024 illustration. Follow the
-  // trouser seam and the top edge of the skis so the bindings stay rigid.
-  const heel = 'M0 1024V830L519 722L532 716L524 695L506 660L477 632Q426 592 451 537Q468 507 472 469';
-  const tips = 'L966 476L986 464L1005 451L1080 402L1172 331L1200 120H1536V1024Z';
-  const legs = new Path2D(heel + 'Q482 415 531 390C555 339 624 333 667 322' +
-    'C722 309 803 279 829 344C895 301 981 352 976 441' + tips);
-  const pole = new Path2D('M0 457H290L343 527L355 544L290 606V800H0Z');
-  const jacket = new Path2D('M0 0H1536V1024H0Z');
-  // Cut a little inside the coat so the knees don't leave a second outline
-  // behind. The overlap follows the webbing rather than the trouser contour.
-  jacket.addPath(new Path2D(heel + 'Q481 390 593 337L658 322Q711 285 737 289' +
-    'L796 305L832 330L908 320Q980 346 980 441' + tips));
-  jacket.addPath(pole);
-  // Paint the fabric hidden by the tucked knees once, in torso coordinates.
-  // The hem stays with the jacket and the knees occlude it as they rise.
-  const lining = document.createElement('canvas');
-  lining.width = 580;
-  lining.height = 370;
-  const cloth = lining.getContext('2d')!;
-  cloth.translate(-430, -250);
-  function fold(color: string, path: string) {
-    cloth.fillStyle = color;
-    cloth.fill(new Path2D(path));
-  }
-  fold('#181623', 'M449 499L642 303L833 330Q823 490 678 546L468 605Z');
-  fold('#37303a', 'M516 518Q674 353 806 390Q710 392 516 518');
-  fold('#a75c13', 'M825 301Q922 285 997 344L991 425Q912 428 848 365Z');
-  fold('#d8841a', 'M875 342L934 315Q932 363 989 412Q955 406 933 376L938 391L913 370Z');
-  fold('#673015', 'M869 340Q925 403 985 425Q911 423 845 365Z');
-  fold('#7e420b', 'M451 461L572 321L762 275L890 294Q852 350 837 363' +
-    'L831 375Q754 371 694 401Q567 435 479 545L443 546Z');
-  fold('#ea9214', 'M454 475Q548 326 691 306L805 278L762 347Q624 367 454 475');
-  fold('#ffb320', 'M487 456Q562 340 748 291Q686 345 650 351Q595 356 487 456');
-  fold('#8a430d', 'M535 372Q588 348 635 348Q667 341 704 321Q584 331 535 372');
-  fold('#a95c0d', 'M810 297L867 305L826 361L766 381L803 345L779 353Z');
-  fold('#181821', 'M790 295L813 288Q792 346 716 357L663 369Q766 338 790 295');
-  fold('#241c21', 'M878 284Q853 340 801 378L826 383Q859 355 894 292Z');
-  // Carry the poster's paper grain into the folds, including the underside
-  // of the far sleeve, without repeating the buckle or moving the waist.
-  cloth.globalCompositeOperation = 'source-atop';
-  cloth.globalAlpha = .14;
-  cloth.drawImage(skier, 516, 398, 270, 158, 440, 270, 550, 286);
-  // Stable flecks of light and shade at the same scale as the painted grain.
-  const grain = document.createElement('canvas');
-  grain.width = 256;
-  grain.height = 90;
-  const paper = grain.getContext('2d')!;
-  const noise = paper.createImageData(grain.width, grain.height);
-  for (let i = 0; i < noise.data.length; i += 4) {
-    const value = Math.random() * 255;
-    noise.data[i] = noise.data[i + 1] = noise.data[i + 2] = value;
-    noise.data[i + 3] = 255;
-  }
-  paper.putImageData(noise, 0, 0);
-  let backflip: ReturnType<typeof createBackflip> | undefined;
-  cloth.drawImage(grain, 475, 285, 512, 180);
-  const kneeShadow = new Path2D('M477 470L651 323L825 317L837 363L775 483L485 563Z');
-  const pivot = (x: number, y: number, angle: number) => {
-    ctx.translate(x, y);
-    ctx.rotate(angle);
-    ctx.translate(-x, -y);
-  };
+  const first = createRider(ctx, () => skier, 'yellow');
+  const second = createRider(ctx, () => rider, 'orange');
+  const powder = createPowder(ctx);
 
   function jump(u: number) {
     // Project one constant-speed pass and a gravity arc through the same
@@ -259,40 +217,127 @@ export async function start() {
     ctx.translate(x, y);
     ctx.scale(scale, scale);
     ctx.translate(-768, -512);
-    pivot(768, 460, -.075 + .135 * tuck + .05 * release);
-
+    ctx.translate(768, 460);
+    ctx.rotate(-.075 + .135 * tuck + .05 * release);
+    ctx.translate(-768, -460);
     // The pole swings behind the wrist with a slight delay.
-    ctx.save();
-    pivot(344, 534, .27 - .26 * ease(.21, .58, u) - .33 * ease(.65, .98, u));
-    ctx.clip(pole);
-    ctx.drawImage(skier, 0, 0);
-    ctx.restore();
-
-    ctx.drawImage(lining, 430, 250);
-    ctx.strokeStyle = '#423748';
-    ctx.lineWidth = 12;
-    ctx.beginPath();
-    ctx.moveTo(1020, 436);
-    ctx.lineTo(794, 646);
-    ctx.stroke();
-    ctx.save();
-    ctx.clip(jacket, 'evenodd');
-    ctx.drawImage(skier, 0, 0);
-    ctx.restore();
-
-    pivot(509, 464, pitch);
-    ctx.save();
-    ctx.clip(kneeShadow);
-    ctx.translate(0, -11);
-    ctx.fillStyle = 'rgba(26, 13, 31, .34)';
-    ctx.fill(legs);
-    ctx.restore();
-    ctx.clip(legs);
-    ctx.drawImage(skier, 0, 0);
+    first(.27 - .26 * ease(.21, .58, u) - .33 * ease(.65, .98, u), pitch);
     ctx.restore();
   }
 
-  function piste(t: number, aperture = 1) {
+  // The man from the desk, on his own skis. He comes back across the mountain
+  // the other way, turns over once and lands in the snow in front of us.
+  const reach = () => portrait ? w * .74 : Math.min(w * .44, h * .68);
+  const landing = (): [number, number] => portrait ? [w * .52, h * .71] : [w * .45, h * .77];
+  /** The line he rides out on after touchdown. */
+  function line(q: number): [number, number] {
+    const [x, y] = landing();
+    const gone = q / .32;
+    return [x - (x + reach() * .75) * gone, y + h * (.05 * gone + .07 * gone * gone)];
+  }
+
+  function figure(x: number, y: number, size: number, turn: number, swing: number, pitch: number) {
+    const scale = size / 1536;
+    ctx.translate(x, y);
+    ctx.scale(-scale, scale);
+    ctx.rotate(turn);
+    // Turn about the hips, where the weight is.
+    ctx.translate(-700, -440);
+    second(swing, pitch);
+  }
+
+  function flip(u: number) {
+    const size = reach();
+    const [toX, ground] = landing();
+    const toY = ground - size * .19;
+    // Quickest off the kicker, so the inversion happens over the mountain.
+    const x = mix(w + size * .5, toX, 1 - (1 - u) ** 1.45);
+    const y = mix(h * .66, toY, u) - 4 * h * .3 * u * (1 - u);
+    // Hang on the inversion a little, and spot the landing before it comes.
+    const spin = mix(u, ease(.12, .97, u), .85);
+    const open = 1 - ease(0, .3, u) + ease(.72, 1, u);
+    ctx.save();
+    ctx.globalAlpha = .3 * ease(.5, 1, u);
+    ctx.fillStyle = '#6f7fd0';
+    ctx.beginPath();
+    ctx.ellipse(x, ground + size * .03, size * (.5 - .14 * u), size * .035, -.04, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    figure(x, y, size * mix(.78, 1, u), mix(-.16, .3 - Math.PI * 2, spin), .1 - .4 * Math.sin(u * Math.PI), .2 * open);
+    ctx.restore();
+  }
+
+  // Two grooves pressed into the painted snow, in the colours of the tracks
+  // already there. They stay: the last thing on the page is where he went.
+  function tracks(q: number) {
+    const end = Math.min(q, .32);
+    if (end <= 0) return;
+    const size = reach(), steps = 40;
+    const groove = (side: number, lift: number, thick: number, color: string, alpha: number) => {
+      const top: [number, number][] = [], low: [number, number][] = [];
+      for (let i = 0; i <= steps; i++) {
+        const at = end * i / steps, near = 1 + at * 5;
+        const [x, y] = line(at);
+        const wide = size * thick * near * Math.min(1, i / 9 + .06, q < .32 ? (steps - i) / 8 : 1) * (1 + .16 * Math.sin(i * 2.1 + side));
+        const mid = y + size * (.004 + side * .034 + lift) * near;
+        top.push([x + size * .12, mid - wide]);
+        low.unshift([x + size * .12, mid + wide]);
+      }
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      for (const [x, y] of [...top, ...low]) ctx.lineTo(x, y);
+      ctx.closePath();
+      ctx.fill();
+    };
+    ctx.save();
+    for (const side of [0, 1]) {
+      groove(side, .0068, .0036, '#fff4e2', .9);
+      groove(side, 0, .0062, '#a3abe0', .85);
+      groove(side, -.0018, .0034, '#6177cf', .8);
+    }
+    // Crumbs of snow thrown out along the edges, as in the painted tracks.
+    const random = sequence(71);
+    ctx.fillStyle = '#8f9bdc';
+    for (let i = 0; i < 90; i++) {
+      const at = random() * .32, side = random(), away = random() ** 2, r = .5 + random();
+      if (at > end) continue;
+      const [x, y] = line(at), near = 1 + at * 5;
+      ctx.globalAlpha = .75 - .5 * away;
+      ctx.beginPath();
+      ctx.ellipse(x + size * .12, y + size * near * (side < .5 ? -.008 - .022 * away : .046 + .03 * away),
+        size * .0021 * r * near, size * .0011 * r * near, -.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function ride(q: number) {
+    const veil = ease(.12, .38, q) * (1 - ease(.42, .84, q));
+    // Nothing behind a closed curtain needs painting.
+    if (veil > .98) return powder.veil(veil, w, h, q);
+    tracks(q);
+    powder.burst(q, false, w, h, line);
+    if (q < .32) {
+      const size = reach() * (1 + q * .7);
+      const [x, y] = line(q);
+      // Sink to the knees on impact, then plane up as the skis run.
+      const sink = ease(0, .035, q) * (1 - .55 * ease(.05, .2, q));
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(-w, -h, w * 3, h + y + size * .035);
+      ctx.clip();
+      figure(x, y - size * (.19 - .1 * sink), size, .3 + .1 * sink - .1 * ease(.06, .2, q),
+        .1 - .3 * sink, .2 + .12 * sink);
+      ctx.restore();
+      powder.wake(q, x, y, size);
+    }
+    powder.burst(q, true, w, h, line);
+    powder.veil(veil, w, h, q);
+  }
+
+  function piste(t: number, aperture = 1, settled = 0) {
     // One continuous approach from the jump to the summit.
     const climb = ease(.55, 1, t);
     const rise = ease(.55, .8, t);
@@ -302,6 +347,8 @@ export async function start() {
     const bend = Math.sin(t * Math.PI * 2) * (1 - rise);
     const center = w / 2 + span * .065 * bend;
     const peak = center + w * .075 * climb - dx * 3;
+    peakX = peak;
+    peakY = h * headroom;
     summit(peak, h * headroom, aperture * (1 + t * .16 + climb * .48));
 
     ctx.save();
@@ -346,9 +393,9 @@ export async function start() {
 
     if (t > .24 && t < secondJump) jump((t - .24) / (secondJump - .24));
     if (t > secondJump && t < 1) {
-      backflip ??= createBackflip(ctx, grain, skier);
-      backflip((t - secondJump) / (1 - secondJump), w, h);
+      flip((t - secondJump) / (1 - secondJump));
     }
+    if (t >= 1) ride(settled);
     ctx.restore();
   }
 
@@ -359,15 +406,14 @@ export async function start() {
 
   function paint(p: number) {
     const still = reduce.matches;
-    // Keep the original 425svh timing through the first skier, then spend
-    // the extra scroll distance on the pass back across the mountain.
-    const originalLength = 4.25 * openingHeight;
-    const original = p * length / originalLength;
-    const split = (.29 + .71 * secondJump) * originalLength / length;
-    const intro = still ? (p < .32 ? 0 : 1) : clamp(original / .415);
-    const run = still ? (p < .69 ? .53 : 1) : p < split
-      ? clamp((original - .29) / .71)
-      : mix(secondJump, 1, (p - split) / (1 - split));
+    const scrolled = p * length / openingHeight;
+    const intro = still ? (p < .32 ? 0 : 1) : clamp(scrolled / pace / .415);
+    const run = still ? (p < .69 ? .53 : 1) : scrolled < takeOff
+      ? clamp((scrolled / pace - .29) / .71)
+      : mix(secondJump, 1, clamp((scrolled - takeOff) / (touchDown - takeOff)));
+    const settled = still ? (p < .69 ? 0 : 1)
+      : clamp((scrolled - touchDown) / (length / openingHeight - touchDown));
+    chairShown = false;
     const atDesk = intro < .48;
     steam(!still && intro < .25 && !film.open);
     play.hidden = !atDesk;
@@ -420,13 +466,22 @@ export async function start() {
         ctx.restore();
       }
     } else {
-      piste(run);
+      piste(run, 1, settled);
     }
     show(title, 1 - ease(.01, .38, intro));
     if (!still) title.style.transform = `translate(${-intro * w * .36 - dx * 10}px, ${-dy * 8}px) rotate(-5deg) scale(${1 + intro})`;
     else title.style.transform = '';
     show(cue, 1 - ease(0, .1, intro));
-    show(footer, ease(.967, 1, run));
+    // Keep the links in the tab order and the accessibility tree throughout.
+    const arrived = ease(.7, .97, settled);
+    footer.style.opacity = String(arrived);
+    footer.style.pointerEvents = arrived > .5 ? 'auto' : 'none';
+    const outside = still || film.open ? 0 : ease(.96, 1, intro);
+    air.set({
+      drift: outside * (1 - .75 * ease(0, .2, settled) + .75 * ease(.6, 1, settled)),
+      banner: outside * ease(.62, 1, settled),
+      x: peakX, y: peakY, size: Math.min(w * .5, h * .5),
+    });
   }
 
   function tick(now: number) {
@@ -435,13 +490,22 @@ export async function start() {
     // A touch scroll already includes the browser's momentum. Filtering it
     // again causes the scene to drift after stopping or reversing a swipe.
     const blend = reduce.matches || touch.matches ? 1 : 1 - Math.exp(-Math.min(50, now - last) / 80);
+    const elapsed = now - last, before = position;
     last = now;
     position = mix(position, goal, blend);
     dx = mix(dx, mouseX, blend);
     dy = mix(dy, mouseY, blend);
-    const moving = Math.abs(goal - position) > .0001 ||
+    // Push the hanging chair with the scroll and let it swing to rest.
+    const step = Math.min(.032, elapsed / 1000);
+    if (reduce.matches || !chairShown) sway = swing = 0;
+    else {
+      const push = Math.max(-.9, Math.min(.9, (position - before) * length / openingHeight / Math.max(.008, step) * .55));
+      swing += (push - 7.2 * sway - 1.15 * swing) * step;
+      sway += swing * step;
+    }
+    const moving = Math.abs(goal - position) > .0001 || Math.abs(sway) + Math.abs(swing) > .0012 ||
       Math.abs(mouseX - dx) + Math.abs(mouseY - dy) > .005;
-    if (!moving) position = goal;
+    if (Math.abs(goal - position) <= .0001) position = goal;
     paint(position);
     if (moving) request();
   }
@@ -464,10 +528,15 @@ export async function start() {
     canvas.width = Math.round(w * ratio);
     canvas.height = Math.round(h * ratio);
     ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+    air.resize(w, h);
     position = clamp(scrollY / length);
     paint(position);
   }
   addEventListener('scroll', request, { passive: true });
+  // Tabbing to a contact link takes you to where it is.
+  footer.addEventListener('focusin', () => {
+    if (scrollY < length - 2) scrollTo({ top: length, behavior: 'instant' });
+  });
   film.addEventListener('toggle', request);
   addEventListener('pointermove', e => {
     if (e.pointerType !== 'mouse' || reduce.matches) return;
@@ -486,6 +555,8 @@ export async function start() {
   addEventListener('resize', resize);
   resize();
 
+  if (!reduce.matches) prepare();
+
   // Keep the scene interactive on slow connections, even if a detail fails.
   const full = await Promise.all(names.map((name, i) => load(name).catch(() => preview[i])));
   if (full[0].naturalWidth === backdrop.width) {
@@ -494,8 +565,8 @@ export async function start() {
   }
   if (full[4].naturalWidth === 1536) {
     skier = full[4];
-    backflip = undefined;
   }
+  if (full[6].naturalWidth === 1536) rider = full[6];
   [, desk, trees, chair, , skis] = full;
   request();
 }
