@@ -1,5 +1,6 @@
 import { coffeeSteam } from './coffeeSteam';
 import { createAir } from './air';
+import { absorb, createBackflip, flight, stance, type Pose } from './backflip';
 import { createPowder, prepare, sequence } from './powder';
 import { createRider } from './rider';
 
@@ -197,8 +198,8 @@ export async function start() {
     return { x, y, unit };
   }
 
-  const first = createRider(ctx, () => skier, 'yellow');
-  const second = createRider(ctx, () => rider, 'orange');
+  const first = createRider(ctx, () => skier);
+  let second: ReturnType<typeof createBackflip> | undefined;
   const powder = createPowder(ctx);
 
   function jump(u: number) {
@@ -227,7 +228,7 @@ export async function start() {
 
   // The man from the desk, on his own skis. He comes back across the mountain
   // the other way, turns over once and lands in the snow in front of us.
-  const reach = () => portrait ? w * .74 : Math.min(w * .44, h * .68);
+  const reach = () => portrait ? w * .74 : Math.min(w * .42, h * .62);
   const landing = (): [number, number] => portrait ? [w * .52, h * .71] : [w * .45, h * .77];
   /** The line he rides out on after touchdown. */
   function line(q: number): [number, number] {
@@ -236,36 +237,30 @@ export async function start() {
     return [x - (x + reach() * .75) * gone, y + h * (.05 * gone + .07 * gone * gone)];
   }
 
-  function figure(x: number, y: number, size: number, turn: number, swing: number, pitch: number) {
-    const scale = size / 1536;
-    ctx.translate(x, y);
-    ctx.scale(-scale, scale);
-    ctx.rotate(turn);
-    // Turn about the hips, where the weight is.
-    ctx.translate(-700, -440);
-    second(swing, pitch);
+  /** Stand him on his skis at x, y. */
+  function figure(p: Pose, x: number, y: number, size: number, turn: number) {
+    second ??= createBackflip(ctx, rider, desk);
+    second(p, x, y - size * stance(p), size, turn);
   }
 
+  // Laid out all the way round: he opens up off the kicker, hangs there with
+  // his back arched and arms out, and only finds his feet over the landing.
   function flip(u: number) {
     const size = reach();
     const [toX, ground] = landing();
-    const toY = ground - size * .19;
-    // Quickest off the kicker, so the inversion happens over the mountain.
-    const x = mix(w + size * .5, toX, 1 - (1 - u) ** 1.45);
-    const y = mix(h * .66, toY, u) - 4 * h * .3 * u * (1 - u);
-    // Hang on the inversion a little, and spot the landing before it comes.
-    const spin = mix(u, ease(.12, .97, u), .85);
-    const open = 1 - ease(0, .3, u) + ease(.72, 1, u);
+    // Quickest off the kicker, so he hangs over the mountain, whole in frame.
+    const x = mix(w + size * .45, toX, 1 - (1 - u) ** (portrait ? 2 : 1.7));
+    const y = mix(h * .74, ground - size * stance(flight(1)), u) - 4 * h * .195 * u * (1 - u);
+    const spin = mix(u, ease(.06, .98, u), .7);
     ctx.save();
     ctx.globalAlpha = .3 * ease(.5, 1, u);
     ctx.fillStyle = '#6f7fd0';
     ctx.beginPath();
-    ctx.ellipse(x, ground + size * .03, size * (.5 - .14 * u), size * .035, -.04, 0, Math.PI * 2);
+    ctx.ellipse(x, ground + size * .03, size * (.5 - .1 * u), size * .035, -.04, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
-    ctx.save();
-    figure(x, y, size * mix(.78, 1, u), mix(-.16, .3 - Math.PI * 2, spin), .1 - .4 * Math.sin(u * Math.PI), .2 * open);
-    ctx.restore();
+    second ??= createBackflip(ctx, rider, desk);
+    second(flight(u), x, y, size * mix(.74, 1, u), mix(-.3, .06 - Math.PI * 2, spin));
   }
 
   // Two grooves pressed into the painted snow, in the colours of the tracks
@@ -328,8 +323,7 @@ export async function start() {
       ctx.beginPath();
       ctx.rect(-w, -h, w * 3, h + y + size * .035);
       ctx.clip();
-      figure(x, y - size * (.19 - .1 * sink), size, .3 + .1 * sink - .1 * ease(.06, .2, q),
-        .1 - .3 * sink, .2 + .12 * sink);
+      figure(absorb(sink), x, y + size * .13 * sink, size, .06 - .05 * ease(.06, .2, q));
       ctx.restore();
       powder.wake(q, x, y, size);
     }
@@ -568,5 +562,7 @@ export async function start() {
   }
   if (full[6].naturalWidth === 1536) rider = full[6];
   [, desk, trees, chair, , skis] = full;
+  // He is cut from both paintings, so cut him again from the sharp ones.
+  second = undefined;
   request();
 }

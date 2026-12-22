@@ -4,7 +4,8 @@
 
 - `src/components/pages/Fri.astro` – siden: tittel, film, kontakt
 - `src/scripts/fri.ts` – kameraet og scenene, styrt av scroll
-- `src/scripts/rider.ts` – leddene til de to løperne
+- `src/scripts/rider.ts` – leddene til løper én
+- `src/scripts/backflip.ts` – løper to: posene i saltoen og landingen
 - `src/scripts/powder.ts` – landingen og pudderskyen
 - `src/scripts/air.ts` – snødrev og toppsky, på eget lag
 - `scripts/paint-rider.py` – maler løper to av løper én

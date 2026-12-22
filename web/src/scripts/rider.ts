@@ -1,5 +1,5 @@
-// Both skiers are the same 1536 × 1024 painting in two sets of colours, cut at
-// the joints: the pole, the jacket, and the legs with the skis.
+// The first skier: one 1536 × 1024 painting, cut at the joints into the pole,
+// the jacket, and the legs with the skis.
 type Painting = HTMLCanvasElement | HTMLImageElement;
 
 // Joint locations in the painting. Follow the trouser seam and the top edge
@@ -18,12 +18,9 @@ jacket.addPath(pole);
 const kneeShadow = new Path2D('M477 470L651 323L825 317L837 363L775 483L485 563Z');
 
 // The coat under the knees, from the deepest fold to the lit cloth.
-const shells = {
-  yellow: ['#a75c13', '#d8841a', '#673015', '#7e420b', '#ea9214', '#ffb320', '#8a430d', '#a95c0d'],
-  orange: ['#8f3009', '#cf4410', '#5a1c0e', '#6b2409', '#dc4a0e', '#f7601a', '#7a2a0a', '#93340b'],
-};
+const shell = ['#a75c13', '#d8841a', '#673015', '#7e420b', '#ea9214', '#ffb320', '#8a430d', '#a95c0d'];
 
-export function createRider(ctx: CanvasRenderingContext2D, painting: () => Painting, shell: keyof typeof shells) {
+export function createRider(ctx: CanvasRenderingContext2D, painting: () => Painting) {
   // Paint the fabric hidden by the tucked knees once, in torso coordinates.
   // The hem stays with the jacket and the knees occlude it as they rise.
   const lining = document.createElement('canvas');
@@ -35,18 +32,17 @@ export function createRider(ctx: CanvasRenderingContext2D, painting: () => Paint
     cloth.fillStyle = color;
     cloth.fill(new Path2D(path));
   };
-  const c = shells[shell];
   fold('#181623', 'M449 499L642 303L833 330Q823 490 678 546L468 605Z');
   fold('#37303a', 'M516 518Q674 353 806 390Q710 392 516 518');
-  fold(c[0], 'M825 301Q922 285 997 344L991 425Q912 428 848 365Z');
-  fold(c[1], 'M875 342L934 315Q932 363 989 412Q955 406 933 376L938 391L913 370Z');
-  fold(c[2], 'M869 340Q925 403 985 425Q911 423 845 365Z');
-  fold(c[3], 'M451 461L572 321L762 275L890 294Q852 350 837 363' +
+  fold(shell[0], 'M825 301Q922 285 997 344L991 425Q912 428 848 365Z');
+  fold(shell[1], 'M875 342L934 315Q932 363 989 412Q955 406 933 376L938 391L913 370Z');
+  fold(shell[2], 'M869 340Q925 403 985 425Q911 423 845 365Z');
+  fold(shell[3], 'M451 461L572 321L762 275L890 294Q852 350 837 363' +
     'L831 375Q754 371 694 401Q567 435 479 545L443 546Z');
-  fold(c[4], 'M454 475Q548 326 691 306L805 278L762 347Q624 367 454 475');
-  fold(c[5], 'M487 456Q562 340 748 291Q686 345 650 351Q595 356 487 456');
-  fold(c[6], 'M535 372Q588 348 635 348Q667 341 704 321Q584 331 535 372');
-  fold(c[7], 'M810 297L867 305L826 361L766 381L803 345L779 353Z');
+  fold(shell[4], 'M454 475Q548 326 691 306L805 278L762 347Q624 367 454 475');
+  fold(shell[5], 'M487 456Q562 340 748 291Q686 345 650 351Q595 356 487 456');
+  fold(shell[6], 'M535 372Q588 348 635 348Q667 341 704 321Q584 331 535 372');
+  fold(shell[7], 'M810 297L867 305L826 361L766 381L803 345L779 353Z');
   fold('#181821', 'M790 295L813 288Q792 346 716 357L663 369Q766 338 790 295');
   fold('#241c21', 'M878 284Q853 340 801 378L826 383Q859 355 894 292Z');
   // Carry the painting's paper grain into the folds, without repeating the
