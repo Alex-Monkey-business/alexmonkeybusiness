@@ -2,11 +2,11 @@
 // a banner cloud off the summit. The painted scene underneath stays idle.
 import { cloudlet, sequence } from './powder';
 
-export interface Weather { drift: number; banner: number; x: number; y: number; size: number }
+export interface Weather { drift: number; banner: number; pan: number; x: number; y: number; size: number }
 
 export function createAir(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext('2d');
-  const now: Weather = { drift: 0, banner: 0, x: 0, y: 0, size: 0 };
+  const now: Weather = { drift: 0, banner: 0, pan: 0, x: 0, y: 0, size: 0 };
   if (!ctx) return { set() {}, resize() {} };
   const puff = document.createElement('canvas');
   puff.width = puff.height = 64;
@@ -23,12 +23,14 @@ export function createAir(canvas: HTMLCanvasElement) {
     const near = random() ** 2;
     return { x: random(), y: .34 + .66 * random() ** .7, near, speed: .06 + near * .2, wave: random() * 6.3 };
   });
-  let w = 0, h = 0, frame = 0, last = 0;
+  let w = 0, h = 0, frame = 0, last = 0, drawnPan = 0;
   const interval = 1000 / 30;
 
   function draw(ms: number) {
     frame = requestAnimationFrame(draw);
-    if (ms - last < interval) return;
+    // Keep up with the camera while it swings; the weather alone can idle.
+    if (ms - last < interval && now.pan === drawnPan) return;
+    drawnPan = now.pan;
     last = ms - (ms - last) % interval;
     const t = ms / 1000;
     ctx!.clearRect(0, 0, w, h);
@@ -48,7 +50,7 @@ export function createAir(canvas: HTMLCanvasElement) {
     if (now.drift > 0) {
       const unit = Math.min(w, h) / 900;
       for (const f of flecks) {
-        const x = (((f.x - t * f.speed) % 1.1) + 1.1) % 1.1 - .05;
+        const x = (((f.x - t * f.speed - now.pan * (.9 + 1.6 * f.near)) % 1.1) + 1.1) % 1.1 - .05;
         const y = f.y + .012 * Math.sin(t * .9 + f.wave) + .02 * x;
         const d = Math.max(2, (3 + 6.5 * f.near) * unit);
         ctx!.globalAlpha = now.drift * (.24 + .5 * f.near) * Math.min(1, x * 12 + .6);
