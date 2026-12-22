@@ -1,6 +1,6 @@
 import { coffeeSteam } from './coffeeSteam';
 import { createAir } from './air';
-import { absorb, createBackflip, flight, stance, type Pose } from './backflip';
+import { createBackflip, move, stance } from './backflip';
 import { createPowder, prepare, sequence } from './powder';
 import { createRider } from './rider';
 
@@ -13,7 +13,9 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const secondJump = .82;
 const pace = 4.25;
 const takeOff = pace * (.29 + .71 * secondJump);
-const touchDown = takeOff + 1.6;
+const flight = 1.6;
+const touchDown = takeOff + flight;
+const runOut = 1.5;
 function ease(from: number, to: number, value: number) {
   const t = clamp((value - from) / (to - from));
   return t * t * (3 - 2 * t);
@@ -230,26 +232,29 @@ export async function start() {
   // the other way, turns over once and lands in the snow in front of us.
   const reach = () => portrait ? w * .74 : Math.min(w * .42, h * .62);
   const landing = (): [number, number] => portrait ? [w * .52, h * .71] : [w * .45, h * .77];
-  /** The line he rides out on after touchdown. */
+  /** The line he rides out on after touchdown. He leaves at the speed he
+      landed with and picks up as he comes past us. */
   function line(q: number): [number, number] {
     const [x, y] = landing();
-    const gone = q / .32;
-    return [x - (x + reach() * .75) * gone, y + h * (.05 * gone + .07 * gone * gone)];
+    const gone = q / .32, far = x + reach() * .75;
+    const start = Math.min(.8, pass(1)[1] * .32 * runOut / flight / far);
+    return [x - far * (start * gone + (1 - start) * gone * gone), y + h * (.05 * gone + .07 * gone * gone)];
   }
 
-  /** Stand him on his skis at x, y. */
-  function figure(p: Pose, x: number, y: number, size: number) {
-    second ??= createBackflip(ctx, rider, desk);
-    second(p, x, y - size * stance(p), size);
+  /** Across the picture at `u` of the flight, and how fast. The camera swings
+      to catch him off the lip, then he keeps one speed all the way down. */
+  function pass(u: number): [number, number] {
+    const from = w + reach() * .42, span = from - landing()[0];
+    const steady = portrait ? .4 : .52, rate = 6, catchUp = (1 - steady) / (1 - Math.exp(-rate));
+    return [from - span * (steady * u + catchUp * (1 - Math.exp(-rate * u))),
+      span * (steady + catchUp * rate * Math.exp(-rate * u))];
   }
 
   function flip(u: number) {
-    const size = reach();
-    const [toX, ground] = landing();
-    // The camera catches up with him as he comes into the picture, so the
-    // drift off the lip happens where we can see it.
-    const x = mix(w + size * .5, toX, 1 - (1 - u) ** (portrait ? 2.6 : 2.2));
-    const y = mix(h * .7, ground - size * stance(flight(1)), u) - 4 * h * .145 * u * (1 - u);
+    const size = reach(), ground = landing()[1];
+    const [x] = pass(u);
+    // Thrown: a plain parabola from the lip to where his weight is on landing.
+    const y = mix(h * .71, ground - size * stance(move(1)), u) - 4 * h * .175 * u * (1 - u);
     ctx.save();
     ctx.globalAlpha = .3 * ease(.5, 1, u);
     ctx.fillStyle = '#6f7fd0';
@@ -258,7 +263,7 @@ export async function start() {
     ctx.fill();
     ctx.restore();
     second ??= createBackflip(ctx, rider, desk);
-    second(flight(u), x, y, size * mix(.77, 1, u));
+    second(move(u), x, y, size * mix(.8, 1, u));
   }
 
   // Two grooves pressed into the painted snow, in the colours of the tracks
@@ -313,15 +318,18 @@ export async function start() {
     tracks(q);
     powder.burst(q, false, w, h, line);
     if (q < .32) {
-      const size = reach() * (1 + q * .7);
+      const size = reach() * (1 + .19 * q + 1.2 * q * q);
       const [x, y] = line(q);
-      // Sink to the knees on impact, then plane up as the skis run.
-      const sink = ease(0, .035, q) * (1 - .55 * ease(.05, .2, q));
+      // His weight keeps falling while the snow takes the skis, then he
+      // planes up again as they run.
+      const sink = (1 - Math.exp(-q * 34)) * (1 - .5 * ease(.08, .26, q));
+      const pose = move(1 + q * runOut / flight);
+      second ??= createBackflip(ctx, rider, desk);
       ctx.save();
       ctx.beginPath();
       ctx.rect(-w, -h, w * 3, h + y + size * .035);
       ctx.clip();
-      figure(absorb(sink), x, y + size * .13 * sink, size);
+      second(pose, x, y + size * (.12 * sink - stance(pose)), size);
       ctx.restore();
       powder.wake(q, x, y, size);
     }

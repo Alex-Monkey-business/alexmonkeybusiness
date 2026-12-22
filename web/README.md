@@ -8,6 +8,7 @@
 - `src/scripts/backflip.ts` – løper to: posene i saltoen og landingen
 - `src/scripts/powder.ts` – landingen og pudderskyen
 - `src/scripts/air.ts` – snødrev og toppsky, på eget lag
+- `scripts/trace-flip.py` – posene fra film, og kurven i `backflip.ts`
 - `scripts/paint-rider.py` – maler løper to av løper én
 
 ```bash
