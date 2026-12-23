@@ -4,6 +4,7 @@ import '@fontsource-variable/archivo/standard-italic.css';
 import titleFont from '@fontsource-variable/archivo/files/archivo-latin-standard-italic.woff2?url';
 import { contact } from '../../data/contact';
 import AlpineIcon from '../AlpineIcon.astro';
+import BoomBox from '../BoomBox.astro';
 import DeskDetails from '../DeskDetails.astro';
 import SkiFilm from '../SkiFilm.astro';
 import { HTML_LANG, LANGS, langFromUrl, path } from '../../i18n';
@@ -62,6 +63,7 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
       <div class="controls">
         <h1>Alex<br />Monkey<br />Business</h1>
         <SkiFilm english={english} />
+        <BoomBox english={english} />
         <a class="cue" href="#inn">
           <svg width="22" height="26" viewBox="0 0 22 26" fill="none" aria-hidden="true">
             <path d="M11 1v22M2 14l9 9 9-9" stroke="currentColor" stroke-width="2.4"/>
@@ -116,7 +118,7 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
   main { position: relative; }
   /* Only the controls follow the browser bars. The scroll distance and
      the backing surface stay constant while the visible height changes. */
-  main:is(.loading, .ready) { height: calc(821svh + 100dvh); }
+  main:is(.loading, .ready) { height: calc(891svh + 100dvh); }
   #inn, #kontakt { position: absolute; top: 201svh; }
   #kontakt { top: auto; bottom: 0; }
   .stage, .controls {
@@ -204,7 +206,7 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
     h1 { top: max(16svh, 81px); font-size: min(17vw, 10svh); }
     .cue { bottom: 2%; }
   }
-  @media (max-width: 800px) {
+  @media (max-width: 800px), (max-width: 870px) and (min-height: 501px) {
     footer {
       display: grid;
       grid-template-columns: 1fr auto auto;

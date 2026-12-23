@@ -47,24 +47,34 @@ const rad = Math.PI / 180;
 // Folded over his skis, with the snow up to his knees.
 const folded: Partial<Pose> = { torso: 316, bend: -36, thigh: 432, shin: 331 };
 const thrown: Partial<Pose> = { nod: 20, near: -66, nearFore: -34, nearPole: 276, far: 50, farFore: 74, farPole: 372 };
-const bottom = .105;
 
-/** How far his legs have given, `q` after touchdown. They stop him the way a
-    spring would, starting at the speed he fell with, and then let him up. */
-export function give(q: number) {
-  if (q <= 0) return 0;
-  if (q < bottom) return Math.sin(q / bottom * Math.PI / 2);
-  return .36 + .32 * (1 + Math.cos(Math.PI * Math.min(1, (q - bottom) / .23)));
+const smooth = (n: number) => { n = Math.max(0, Math.min(1, n)); return n * n * (3 - 2 * n); };
+/** How fast he comes down on the snow, in his own sizes per flight. */
+export const impact = 3.1;
+const depth = .25, under = depth * Math.PI / 2 / impact, bottom = .175;
+
+/** How deep his skis are, `e` flights after touchdown. The powder takes them
+    at the speed he fell with, slows them, and floats them up again. */
+export function sink(e: number) {
+  if (e <= 0) return 0;
+  return e < under ? depth * Math.sin(e / under * Math.PI / 2) : depth - .17 * smooth((e - under) / .16);
 }
 
-/** His body from touchdown on. `u` is the time in flights, `slope` the fall
-    of the snow in degrees. Head and arms arrive after the legs. */
-export function land(q: number, u: number, slope: number): Pose {
-  const pose = move(u), legs = give(q), arms = (give(q - .02) + give(q - .035) + give(q - .05)) / 3;
+/** How far his legs have given. They start as the skis meet resistance, stop
+    him, and let him up. */
+export function give(e: number) {
+  return smooth(e / bottom) - .62 * smooth((e - bottom) / .15);
+}
+
+/** His body `e` flights after touchdown, on snow that falls away `slope`
+    degrees. Head and arms arrive after the legs. */
+export function land(e: number, slope: number): Pose {
+  const pose = move(1 + e), legs = give(e), arms = (give(e - .012) + give(e - .022) + give(e - .032)) / 3;
   for (const [to, by] of [[folded, legs], [thrown, arms]] as const) {
     for (const key of Object.keys(to) as (keyof Pose)[]) pose[key] += (to[key]! - pose[key]) * by;
   }
-  pose.ski += (360 - slope - pose.ski) * (1 - Math.exp(-q * 60));
+  // Tips up, so they plane out of the snow ahead of him.
+  pose.ski += (362 - slope + 40 * sink(e) - pose.ski) * smooth(e / .12);
   return pose;
 }
 

@@ -121,20 +121,43 @@ export function createPowder(ctx: CanvasRenderingContext2D) {
     ctx.restore();
   }
 
-  /** The bow wave along the skis, from tip to tail. Travels with the rider. */
-  function wake(q: number, x: number, y: number, size: number) {
+  /** The bow wave along the skis, from tip to tail. Travels with the rider,
+      and banks up against his shins as deep as he has sunk. */
+  function wake(q: number, x: number, y: number, size: number, deep: number) {
     const force = Math.min(1, q * 45);
     ctx.save();
     for (let i = 0; i < 34; i++) {
       const along = i / 33;
       const flutter = Math.sin(q * 95 + i * 2.4), roll = q * 40 + i;
-      const d = size * (.13 + .15 * along + .035 * flutter) * (.45 + .55 * force);
-      ctx.globalAlpha = force * (.72 + .2 * flutter);
-      ctx.translate(x + size * (along * 1.08 - .5), y + size * (.03 - .05 * along * force + .012 * flutter));
+      const bank = 5 * deep * Math.exp(-(((along - .42) / .2) ** 2));
+      const lift = .03 - .05 * along * force + .012 * flutter - (i % 3 ? -.012 : .1) * bank;
+      const d = size * (.13 + .15 * along + .035 * flutter + .07 * bank) * (.45 + .55 * force);
+      ctx.globalAlpha = Math.min(1, force * (.72 + .2 * flutter + .3 * bank));
+      ctx.translate(x + size * (along * 1.08 - .5), y + size * lift);
       ctx.rotate(Math.sin(roll) * .6);
       ctx.drawImage(cloudlet(i), -d / 2, -d / 2, d, d);
       ctx.rotate(-Math.sin(roll) * .6);
-      ctx.translate(-x - size * (along * 1.08 - .5), -y - size * (.03 - .05 * along * force + .012 * flutter));
+      ctx.translate(-x - size * (along * 1.08 - .5), -y - size * lift);
+    }
+    ctx.restore();
+  }
+
+  /** Snow his shins plough up while he is deep in it. It climbs in front of
+      his knees, breaks, and falls back along the skis. */
+  function spray(q: number, size: number, deep: number) {
+    const force = smooth(deep / .2);
+    if (!force) return;
+    ctx.save();
+    for (let i = 0; i < 28; i++) {
+      const age = (q * 8 + i * .618) % 1, own = .65 + .35 * Math.sin(i * 5.3);
+      const d = size * (.16 + .2 * age) * (.4 + .6 * force);
+      const x = size * (-.27 + .07 * Math.sin(i * 3.1) + (.1 + .42 * own) * age), y = -size * force * own * 1.2 * age * (1 - age) + size * .02;
+      ctx.globalAlpha = force * Math.min(1, age * 8) * Math.min(1, (1 - age) * 1.7);
+      ctx.translate(x, y);
+      ctx.rotate(i + age);
+      ctx.drawImage(cloudlet(i), -d / 2, -d / 2, d, d);
+      ctx.rotate(-i - age);
+      ctx.translate(-x, -y);
     }
     ctx.restore();
   }
@@ -167,5 +190,5 @@ export function createPowder(ctx: CanvasRenderingContext2D) {
     }
     ctx.restore();
   }
-  return { burst, veil, wake };
+  return { burst, spray, veil, wake };
 }

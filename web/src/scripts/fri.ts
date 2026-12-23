@@ -1,6 +1,7 @@
 import { coffeeSteam } from './coffeeSteam';
 import { createAir } from './air';
-import { createBackflip, give, land, move, stance } from './backflip';
+import { createBoombox } from './boombox';
+import { createBackflip, give, impact, land, move, sink, stance } from './backflip';
 import { createPowder, prepare, sequence } from './powder';
 import { createRider } from './rider';
 
@@ -15,7 +16,10 @@ const pace = 4.25;
 const takeOff = pace * (.29 + .71 * secondJump);
 const flight = 2.8;
 const touchDown = takeOff + flight;
-const runOut = 1.7;
+const runOut = 2.4;
+// Out of the picture this many flights after touchdown, behind the powder.
+const clear = .42;
+const exit = clear * flight / runOut;
 function ease(from: number, to: number, value: number) {
   const t = clamp((value - from) / (to - from));
   return t * t * (3 - 2 * t);
@@ -106,14 +110,14 @@ export async function start() {
     ctx.drawImage(backdrop, left, top, width, height);
   }
 
-  function summit(peakX: number, peakY: number, zoom: number) {
+  function summit(peakX: number, peakY: number, zoom: number, over = 0) {
     // Keep the cobalt paper fixed behind the moving ridge. Only sample
     // clear sky from the upper left corner of the original illustration.
     ctx.fillStyle = '#052fb0';
-    ctx.fillRect(0, 0, w, h);
+    ctx.fillRect(-over, -over, w + 2 * over, h + 2 * over);
     ctx.save();
     ctx.globalAlpha = .38;
-    ctx.drawImage(mountain, 4, 4, 500, 500, 0, 0, w, h);
+    ctx.drawImage(mountain, 4, 4, 500, 500, -over, -over, w + 2 * over, h + 2 * over);
     ctx.restore();
 
     // Zoom uniformly around the summit. Leave room at both sides for the
@@ -141,17 +145,17 @@ export async function start() {
 
   // Carry the snowfield at the foot of the painting over the rocky
   // foreground. The tracks sweep sideways as the route turns.
-  function snow(ridge: number, offset: number, zoom: number, margin = 0) {
+  function snow(ridge: number, offset: number, zoom: number, margin = 0, below = 0) {
     const width = Math.max(w, h * 1.55) * zoom;
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(-margin, ridge + .032 * h);
     ctx.bezierCurveTo(.18 * w, ridge - .032 * h, .32 * w, ridge - .016 * h, .44 * w, ridge + .008 * h);
     ctx.bezierCurveTo(.62 * w, ridge + .044 * h, .76 * w, ridge - .038 * h, w + margin, ridge - .045 * h);
-    ctx.lineTo(w + margin, h);
-    ctx.lineTo(-margin, h);
+    ctx.lineTo(w + margin, h + below);
+    ctx.lineTo(-margin, h + below);
     ctx.clip();
-    const left = (w - width) / 2 + offset, top = ridge - h * .05, height = h * 1.05 - ridge;
+    const left = (w - width) / 2 + offset, top = ridge - h * .05, height = h * 1.05 + below - ridge;
     ctx.drawImage(mountain, 420, 782, 1240, 159, left, top, width, height);
     if (margin && left + width < w + margin) {
       ctx.translate((left + width) * 2 - 1, 0);
@@ -204,7 +208,7 @@ export async function start() {
     ctx.translate(x, y);
     ctx.scale(unit, unit);
     ctx.translate(-602, -204);
-    ctx.drawImage(desk, 0, 0, 1536, 1024);
+    box.draw(desk);
     // The buried tails sit 82% of the way down the cutout. Keep the poles
     // clear of the lettering on desktop and inside the frame on mobile.
     const skiHeight = portrait ? Math.min(1190, h * .449 / glass) : 1140;
@@ -216,6 +220,8 @@ export async function start() {
     return { x, y, unit };
   }
 
+  const box = createBoombox(ctx, request, () => reduce.matches);
+  let atDesk = false;
   const first = createRider(ctx, () => skier);
   let second: ReturnType<typeof createBackflip> | undefined;
   const powder = createPowder(ctx);
@@ -248,65 +254,93 @@ export async function start() {
   // the other way, turns over once and lands in the snow in front of us.
   const reach = () => portrait ? w * .74 : Math.min(w * .42, h * .62);
   const landing = (): [number, number] => portrait ? [w * .52, h * .71] : [w * .45, h * .77];
-  // Gone from the picture this far into the run-out.
-  const exit = .36;
-  /** The line he rides out on after touchdown, and how steep it is. He leaves
-      at the speed he landed with and picks up as he comes past us. */
-  function line(q: number): [number, number, number] {
-    const [x, y] = landing();
-    const gone = q / exit, far = x + reach() * .75;
-    const start = Math.min(.8, pass(1)[1] * exit * runOut / flight / far);
-    const way = start * gone + (1 - start) * gone * gone;
-    return [x - far * way, y + far * (.09 * way + .05 * way * way), Math.atan(.09 + .1 * way)];
+  // He keeps this speed over the snow all the way through, in sizes per flight.
+  const speed = 8;
+  const far = () => landing()[0] + reach() * .75;
+  /** The line he rides out on, and how steep it is. `way` is 0 where he
+      touches down and 1 at the edge of the finished picture. */
+  function trail(way: number): [number, number, number] {
+    const [x, y] = landing(), length = far(), turn = clamp(way);
+    return [x - length * way, y + length * (.09 * way + .1 * turn * way - .05 * turn * turn), Math.atan(.09 + .1 * turn)];
+  }
+  const along = (u: number) => (u - 1) * speed * reach() / far();
+  const line = (q: number) => trail(along(1 + q * runOut / flight));
+
+  /** Across the picture at `u` of the flight. The camera holds him just off
+      the middle, then lets him slip ahead, and stops as he rides out of it. */
+  function pass(u: number) {
+    const from = w + reach() * .46, hold = w * (portrait ? .57 : .59), away = hold - landing()[0];
+    const slip = reach() * (portrait ? .11 : .15) / .45;
+    if (u < 1) return hold + (from - hold) * Math.exp(-11 * u) - away * u ** 4 - slip * Math.max(0, u - .55) ** 2 / .45;
+    const met = hold - away - slip * .45, rate = 4 * away + 2 * slip, e = Math.min(clear, u - 1);
+    return met - rate * e - (met - rate * clear + reach() * .5) * (e / clear) ** 3;
+  }
+
+  /** His height in the picture. Most of the fall is the camera's: it comes
+      down with him, so the snow rises to meet him along his own line. */
+  function height(u: number) {
+    const size = reach(), top = landing()[1] - size * (stance(move(1)) + .33);
+    return top + (h * .74 - top) * Math.max(0, 1 - u) ** 2.2 + size * .2 * ease(.6, 1.4, u);
+  }
+
+  /** Where the snow under him is in the picture. He falls on a gravity arc
+      seen from the slope, and the camera follows a little way in. */
+  function floor(u: number) {
+    const left = 1 - u, dip = .32;
+    const above = left > 0 ? impact * left - mix(2.75, 1, clamp(h / w - 1)) * left * left
+      : -impact * dip / 3 * (1 - (1 - Math.min(1, -left / dip)) ** 3);
+    return height(u) + reach() * (stance(move(1)) + above);
   }
 
   /** Where the camera looks. It follows the first skier out to the right,
       picks up the second and swings back left with him, tipping up into the
-      sky and leaning into the turn, and is still again when he lands. */
-  function camera(t: number) {
-    const u = clamp((t - secondJump) / (1 - secondJump));
-    const right = u > 0 ? 1 - ease(.04, .97, u) : ease(.62, secondJump, t);
-    const up = Math.sin(Math.PI * u) ** 2;
-    return { right: right * (portrait ? .95 : .68), up: up * .2, lean: -.085 * Math.sin(Math.PI * u ** .85) ** 2 };
+      sky and leaning into the turn. It stays with him down the slope and
+      rolls until the fall line runs across the picture. */
+  function camera(t: number, settled: number) {
+    const u = t < 1 ? (t - secondJump) / (1 - secondJump) : 1 + settled * runOut / flight;
+    const still = settled >= exit, side = portrait ? .95 : .68, bank = -.085 * Math.sin(Math.PI * clamp(u) ** .85) ** 2;
+    const swing = u < .505 ? 1 - ease(.04, .97, u) : .919 * (1 - Math.min(1, (u - .505) / (.495 + clear))) ** 1.5 - .419;
+    const pan = side * (u > 0 ? swing : ease(.62, secondJump, t));
+    const up = u > 0 && u < 1 ? .2 * Math.sin(Math.PI * u) ** 2 : 0;
+    const view = { pan, right: still ? 0 : pan, up, bank, lean: 0, slide: 0, drop: 0, chase: u > .39 && !still, away: still ? 0 : ease(.2, .39, u) };
+    if (!still) view.lean = u < .442 ? bank : mix(-.085, -.2, ease(.442, 1.05, u));
+    if (view.chase) {
+      // The snow is close, so it runs past much faster than the mountain.
+      const [x, y] = trail(along(u));
+      view.slide = x - pass(u);
+      view.drop = floor(u) - y;
+    }
+    return view;
   }
 
-  /** Across the picture at `u` of the flight, and how fast. The camera holds
-      him just off the middle until it slows, and he carries on out of it. */
-  function pass(u: number): [number, number] {
-    const from = w + reach() * .46, hold = w * (portrait ? .57 : .59), away = hold - landing()[0];
-    const rate = 11, late = Math.exp(-rate * u);
-    return [hold + (from - hold) * late - away * u ** 4, (from - hold) * rate * late + away * 4 * u ** 3];
-  }
-
-  function flip(u: number, drop: number) {
-    const size = reach(), ground = landing()[1];
-    const [x] = pass(u);
-    // Most of the height is the camera's: he only rises a little in the frame.
-    // Then he drops out of it, fast enough that his legs have work to do.
-    const met = ground - size * stance(move(1)), top = met - size * .33;
-    const y = top + (h * .74 - top) * (1 - u) ** 2.2 + size * .33 * clamp((u - .79) / .21) ** 3;
+  function shadow(x: number, y: number, wide: number, alpha: number) {
     ctx.save();
-    ctx.globalAlpha = .3 * ease(.6, 1, u);
+    ctx.globalAlpha = alpha;
     ctx.fillStyle = '#6f7fd0';
     ctx.beginPath();
-    ctx.ellipse(x, ground + drop + size * .03, size * (.5 - .1 * u), size * .035, -.04, 0, Math.PI * 2);
+    ctx.ellipse(x, y + reach() * .03, reach() * wide, reach() * .035, -.09, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+  }
+
+  function flip(u: number) {
+    const size = reach(), x = pass(u);
+    shadow(x, floor(u), .5 - .1 * u, .3 * ease(.6, 1, u));
     second ??= createBackflip(ctx, rider, desk);
-    second(move(u), x, y, size * mix(.88, 1, u));
+    second(move(u), x, height(u), size * mix(.88, 1, u));
   }
 
   // Two grooves pressed into the painted snow, in the colours of the tracks
   // already there. They stay: the last thing on the page is where he went.
   function tracks(q: number) {
-    const end = Math.min(q, exit);
+    const end = q < exit ? along(1 + q * runOut / flight) : 1;
     if (end <= 0) return;
     const size = reach(), steps = 40;
     const groove = (side: number, lift: number, thick: number, color: string, alpha: number) => {
       const top: [number, number][] = [], low: [number, number][] = [];
       for (let i = 0; i <= steps; i++) {
-        const at = end * i / steps, near = 1 + at * 5;
-        const [x, y] = line(at);
+        const at = end * i / steps, near = 1 + 1.8 * at ** .6;
+        const [x, y] = trail(at);
         const wide = size * thick * near * Math.min(1, i / 9 + .06, q < exit ? (steps - i) / 8 : 1) * (1 + .16 * Math.sin(i * 2.1 + side));
         const mid = y + size * (.004 + side * .034 + lift) * near;
         top.push([x + size * .12, mid - wide]);
@@ -329,9 +363,9 @@ export async function start() {
     const random = sequence(71);
     ctx.fillStyle = '#8f9bdc';
     for (let i = 0; i < 90; i++) {
-      const at = random() * exit, side = random(), away = random() ** 2, r = .5 + random();
+      const at = random() ** 1.7, side = random(), away = random() ** 2, r = .5 + random();
       if (at > end) continue;
-      const [x, y] = line(at), near = 1 + at * 5;
+      const [x, y] = trail(at), near = 1 + 1.8 * at ** .6;
       ctx.globalAlpha = .75 - .5 * away;
       ctx.beginPath();
       ctx.ellipse(x + size * .12, y + size * near * (side < .5 ? -.008 - .022 * away : .046 + .03 * away),
@@ -341,17 +375,18 @@ export async function start() {
     ctx.restore();
   }
 
+  const veil = (q: number) => ease(.28, .49, q) * (1 - ease(.52, .86, q));
+
+  /** Everything he leaves behind stays where it is in the snow. */
   function ride(q: number) {
-    const veil = ease(.17, .41, q) * (1 - ease(.45, .85, q));
-    // Nothing behind a closed curtain needs painting.
-    if (veil > .98) return powder.veil(veil, w, h, q);
     tracks(q);
     powder.burst(q, false, w, h, line);
     if (q < exit) {
-      const size = reach() * (1 + .19 * q + 1.2 * q * q);
-      const [x, y, slope] = line(q);
-      const pose = land(q, 1 + q * runOut / flight, slope * 180 / Math.PI);
+      const e = q * runOut / flight, size = reach() * (1 + .12 * e + 2 * e * e);
+      const [x, y, slope] = line(q), deep = sink(e);
+      const pose = land(e, slope * 180 / Math.PI);
       second ??= createBackflip(ctx, rider, desk);
+      if (e < .06) shadow(x, y, .4, .3 * (1 - e / .06));
       ctx.save();
       ctx.save();
       // Whatever has sunk below the surface is out of sight.
@@ -361,16 +396,16 @@ export async function start() {
       ctx.rect(-w * 2, -h * 3, w * 4, h * 3);
       ctx.restore();
       ctx.clip();
-      second(pose, x, y + size * (.075 * give(q) - stance(pose)), size);
+      second(pose, x, y + size * (deep - stance(pose)), size);
       ctx.restore();
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(-slope);
-      powder.wake(q, 0, 0, size);
+      powder.spray(q, size, deep);
+      powder.wake(q, 0, 0, size, deep);
       ctx.restore();
     }
     powder.burst(q, true, w, h, line);
-    powder.veil(veil, w, h, q);
   }
 
   function piste(t: number, aperture = 1, settled = 0) {
@@ -382,27 +417,33 @@ export async function start() {
     const span = Math.min(w, h * 1.85);
     const bend = Math.sin(t * Math.PI * 2) * (1 - rise);
     const center = w / 2 + span * .065 * bend;
-    const view = camera(t);
+    const view = camera(t, settled);
+    panned = view.pan;
+    const curtain = veil(settled);
+    // Nothing behind a closed curtain needs painting.
+    if (curtain > .98) return powder.veil(curtain, w, h, settled);
     const peak = center + w * (.075 * climb - view.right) - dx * 3;
     peakX = peak;
     peakY = h * (headroom + view.up);
     ctx.save();
     if (settled > 0 && settled < exit) {
       // The camera feels it too.
-      const [x, y] = landing(), punch = 1 + .022 * give(settled) * (1 - ease(.08, exit, settled));
+      const [x, y] = landing(), punch = 1 + .022 * give(settled * runOut / flight) * (1 - ease(.08, exit, settled));
       ctx.translate(x, y);
       ctx.scale(punch, punch);
       ctx.translate(-x, -y);
     }
     if (view.lean) {
-      // Come in just far enough that the corners stay covered.
-      const turn = Math.abs(view.lean), cover = Math.cos(turn) + Math.sin(turn) * Math.max(w / h, h / w);
+      // Come in just far enough that the corners stay covered in the swing.
+      // For the roll after it, the scene is painted past the edges instead.
+      const turn = Math.abs(view.bank), cover = Math.cos(turn) + Math.sin(turn) * Math.max(w / h, h / w);
       ctx.translate(w / 2, h / 2);
       ctx.rotate(view.lean);
       ctx.scale(cover, cover);
       ctx.translate(-w / 2, -h / 2);
     }
-    summit(peak, peakY, aperture * (1 + t * .16 + climb * .48));
+    const over = Math.max(w, h) * .5 * Math.sin(Math.max(0, view.bank - view.lean));
+    summit(peak, peakY, aperture * (1 + t * .16 + climb * .48), over);
 
     ctx.save();
     ctx.translate(w / 2, h / 2);
@@ -427,8 +468,13 @@ export async function start() {
       ctx.restore();
     }
     // Bring the snowbank into view as the camera settles.
-    const drop = ((1 - finish) * .46 + view.up * 1.2) * h;
-    if (finish > 0) {
+    if (view.chase) {
+      ctx.save();
+      ctx.translate(-view.slide, view.drop);
+      snow(h * .613, span * (portrait ? 0 : .21), 2.9, Math.abs(view.slide) + over, h * .35 + reach() * .4 + over);
+      ctx.restore();
+    } else if (finish > 0) {
+      const drop = ((1 - finish) * .46 + view.up * 1.2 + view.away * .16) * h;
       ctx.save();
       ctx.translate(-view.right * w * 1.2, drop);
       snow(h * .613, span * (portrait ? 0 : .21), 1.55, view.right * w * 1.3);
@@ -445,13 +491,14 @@ export async function start() {
     }
 
     if (t > .24 && t < secondJump) jump((t - .24) / (secondJump - .24));
-    if (t > secondJump && t < 1) {
-      flip((t - secondJump) / (1 - secondJump), drop);
+    if (t > secondJump && t < 1) flip((t - secondJump) / (1 - secondJump));
+    if (t >= 1) {
+      ctx.translate(-view.slide, view.drop);
+      ride(settled);
     }
-    if (t >= 1) ride(settled);
     ctx.restore();
     ctx.restore();
-    panned = view.right;
+    powder.veil(curtain, w, h, settled);
   }
 
   function show(el: HTMLElement, opacity: number) {
@@ -469,11 +516,12 @@ export async function start() {
     const settled = still ? (p < .69 ? 0 : 1)
       : clamp((scrolled - touchDown) / (length / openingHeight - touchDown));
     chairShown = false;
-    const atDesk = intro < .48;
+    atDesk = intro < .48;
     steam(!still && intro < .25 && !film.open);
     play.hidden = !atDesk;
     details.classList.toggle('active', atDesk);
     details.classList.toggle('waiting', atDesk && intro < .15);
+    if (!atDesk) box.place(false);
     if (intro < 1) {
       const { x, y, unit } = office(intro);
       if (atDesk) {
@@ -481,6 +529,7 @@ export async function start() {
         play.style.transform = `translate(${x}px,${y}px) translate(-50%, -50%)`;
         play.style.width = Math.max(44, 196 * unit) + 'px';
         play.style.height = Math.max(44, 176 * unit) + 'px';
+        box.place(intro < .3, x, y, unit, openingHeight);
         // Match the SVG crop to the monitor centre (602, 204). Fade back
         // to the original pixels before the view through the glass opens.
         details.style.transform = `translate(${x - 122 * unit}px, ${y - 204 * unit}px) scale(${unit})`;
@@ -562,7 +611,7 @@ export async function start() {
       Math.abs(mouseX - dx) + Math.abs(mouseY - dy) > .005;
     if (Math.abs(goal - position) <= .0001) position = goal;
     paint(position);
-    if (moving) request();
+    if (moving || (atDesk && !film.open && box.moving)) request();
   }
   function request() {
     if (!frame) frame = requestAnimationFrame(tick);

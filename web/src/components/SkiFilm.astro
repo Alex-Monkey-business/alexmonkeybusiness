@@ -2,7 +2,8 @@
 interface Props { english: boolean }
 const { english } = Astro.props;
 const title = english ? 'The Alps ’13' : 'Alpene ’13';
-const src = '/assets/fri/diggski.mp4?v=alpene-lys-8';
+const wide = '/assets/fri/diggski.mp4?v=tusj-1';
+const tall = '/assets/fri/diggski-hoy.mp4?v=tusj-1';
 ---
 <button type="button" hidden class="play-film" aria-haspopup="dialog" aria-controls="ski-film"
   aria-label={english ? 'Play ski film from the Alps, 2013' : 'Spill av skifilm fra Alpene, 2013'}></button>
@@ -15,13 +16,23 @@ const src = '/assets/fri/diggski.mp4?v=alpene-lys-8';
     </button>
     <button class="toggle-film" type="button" aria-label={english ? 'Pause film' : 'Sett på pause'}
       data-resume={english ? 'Resume film' : 'Fortsett filmen'}>
-      <video playsinline loop preload="none" data-src={src} aria-label={title} disablepictureinpicture></video>
+      <video playsinline loop preload="none" data-wide={wide} data-tall={tall} aria-label={title} disablepictureinpicture></video>
+      <canvas class="tube" aria-hidden="true"></canvas>
+      <svg class="paused" width="112" height="112" viewBox="0 0 112 112" aria-hidden="true">
+        <circle cx="56" cy="56" r="56" fill="#ff4b12"/>
+        <path d="M43 32v48l40-24z" fill="#fff4dc"/>
+      </svg>
     </button>
-    <a hidden href={src}>{english ? 'Open video file' : 'Åpne videofil'}</a>
+    <p hidden>
+      {english ? 'The film did not load.' : 'Filmen lastet ikke.'}
+      <a href={wide}>{english ? 'Open video file' : 'Åpne videofil'}</a>
+    </p>
   </div>
 </dialog>
 
 <script>
+  import { createTube } from '../scripts/tube';
+
   const play = document.querySelector<HTMLButtonElement>('.play-film')!;
   const film = document.querySelector<HTMLDialogElement>('#ski-film')!;
   const screen = film.querySelector<HTMLElement>('.cinema')!;
@@ -29,74 +40,77 @@ const src = '/assets/fri/diggski.mp4?v=alpene-lys-8';
   const close = film.querySelector<HTMLButtonElement>('.close-film')!;
   const toggle = film.querySelector<HTMLButtonElement>('.toggle-film')!;
   const pauseLabel = toggle.ariaLabel;
-  const fallback = film.querySelector('a')!;
+  const fallback = film.querySelector('p')!, file = fallback.querySelector('a')!;
+  createTube(film.querySelector<HTMLCanvasElement>('.tube')!, video);
 
-  // Follow the entry and the turns in this cut. Percentages move only the
-  // overflow cropped by object-fit, so a 16:9 display keeps the full shot.
-  const shots = [
-    [0, 39, 22], [1.1, 38, 16], [2.2, 50, 22], [4.8, 53, 55],
-    [7.9, 46, 60], [11.6, 50, 54], [15.1, 43, 50], [16.6, 54, 55],
-    [17.6, 54, 58], [18.75, 60, 61],
-    // Reverse angle, looking uphill. Follow the turn out of the shade,
-    // then leave space for the ski tips as the camera pans past.
-    [19.2, 54, 54], [20.18, 39, 46], [21.96, 45, 42], [24.3, 35, 40],
-    [25.95, 36, 41], [27.43, 54, 49], [27.95, 55, 50], [28.76, 40, 53],
-    [29.28, 45, 62], [29.86, 41, 60], [30.77, 50, 50],
-  ];
-  let frame = 0;
-  function reframe() {
-    const time = video.currentTime;
-    const i = shots.findIndex(([end]) => time <= end);
-    if (i === 0) video.style.objectPosition = '';
-    if (i > 0) {
-      const [start, x, y] = shots[i - 1];
-      const [end, toX, toY] = shots[i];
-      const t = (time - start) / (end - start);
-      const s = t * t * (3 - 2 * t);
-      video.style.objectPosition = (x + (toX - x) * s) + '% ' + (y + (toY - y) * s) + '%';
-    }
-    if (!video.paused && film.open) frame = requestAnimationFrame(reframe);
+  // Two cuts of the same film, frame for frame: one framed for a wide screen,
+  // one for a phone held upright. Turning the phone swaps cut, not the moment.
+  const upright = matchMedia('(max-aspect-ratio: 4/5)');
+  const cut = () => (upright.matches ? video.dataset.tall : video.dataset.wide)!;
+  let moment = 0;
+  function load(at = 0) {
+    moment = at;
+    fallback.hidden = true;
+    file.href = cut();
+    // The visitor has asked for it now, and a paused film should show its picture too.
+    video.preload = 'auto';
+    video.src = cut();
   }
+  video.addEventListener('loadedmetadata', () => {
+    if (moment) video.currentTime = moment;
+    moment = 0;
+  });
 
   function resume() {
     video.play().catch(() => {
-      if (film.open && video.paused) toggle.ariaLabel = toggle.dataset.resume!;
+      if (!film.open || !video.paused || video.error) return;
+      toggle.ariaLabel = toggle.dataset.resume!;
+      toggle.classList.add('stopped');
     });
   }
 
   play.addEventListener('click', () => {
     film.showModal();
-    if (!video.src || video.error) {
-      fallback.hidden = true;
-      video.src = video.dataset.src!;
-    }
+    // Space should pause the film, not close it.
+    toggle.focus();
+    if (video.getAttribute('src') !== cut() || video.error) load();
     // Both actions need the original tap. Keep inline playback edge-to-edge
     // on phones that only support full screen through their native player.
     resume();
     if (document.fullscreenEnabled && !document.fullscreenElement) {
-      screen.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+      screen.requestFullscreen({ navigationUI: 'hide' }).then(() => {
+        if (!film.open) return document.exitFullscreen();
+      }).catch(() => {});
     }
   });
   video.addEventListener('playing', () => {
     toggle.ariaLabel = pauseLabel;
-    cancelAnimationFrame(frame);
-    reframe();
+    toggle.classList.remove('stopped');
   });
   video.addEventListener('pause', () => {
-    cancelAnimationFrame(frame);
     toggle.ariaLabel = toggle.dataset.resume!;
+    toggle.classList.toggle('stopped', film.open);
+  });
+  upright.addEventListener('change', () => {
+    if (!film.open) return;
+    const playing = !video.paused;
+    load(moment || video.currentTime);
+    if (playing) resume();
   });
   video.addEventListener('error', () => { fallback.hidden = false; });
   toggle.addEventListener('click', () => video.paused ? resume() : video.pause());
   close.addEventListener('click', () => film.close());
   screen.addEventListener('fullscreenchange', () => {
-    if (document.fullscreenElement !== screen && film.open) film.close();
+    if (document.fullscreenElement === screen) return;
+    if (film.open) film.close();
+    // Nothing outside takes focus until full screen is over.
+    else play.focus({ preventScroll: true });
   });
   film.addEventListener('close', () => {
     if (document.fullscreenElement === screen) document.exitFullscreen().catch(() => {});
     video.pause();
-    video.currentTime = 0;
-    video.style.removeProperty('object-position');
+    video.currentTime = moment = 0;
+    toggle.classList.remove('stopped');
     play.focus({ preventScroll: true });
   });
   window.addEventListener('pagehide', () => video.pause());
@@ -133,23 +147,51 @@ const src = '/assets/fri/diggski.mp4?v=alpene-lys-8';
     background: #061435;
   }
   dialog::backdrop { background: #061435; }
-  .cinema, .toggle-film, video {
+  .cinema, .toggle-film, .tube {
     display: block;
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
   }
-  .toggle-film { outline-offset: -3px; touch-action: manipulation; }
+  .cinema { background: #15100e; }
+  .tube { pointer-events: none; }
+  .paused {
+    display: none;
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    translate: -50% -50%;
+    width: clamp(76px, 12vmin, 112px);
+    height: auto;
+  }
+  .cinema:not(:has(p:not([hidden]))) .stopped .paused { display: block; }
+  .toggle-film {
+    box-sizing: border-box;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    touch-action: manipulation;
+  }
+  .toggle-film:focus-visible { outline: 0; }
+  /* Above the painted frame, around the casing. */
+  .toggle-film:focus-visible::after {
+    content: '';
+    position: absolute;
+    inset: 4px;
+    border: 3px solid #052fb0;
+    border-radius: 12px;
+    pointer-events: none;
+  }
   video {
+    position: absolute;
     pointer-events: none;
     object-fit: cover;
-    object-position: 39% 22%;
+    object-position: 42% 44%;
+    background: #052fb0;
   }
   .close-film {
     position: absolute;
-    top: calc(10px + env(safe-area-inset-top));
-    right: calc(10px + env(safe-area-inset-right));
+    top: calc(var(--glass-top, 16px) + 10px);
+    right: calc(var(--glass-right, 16px) + 10px);
     z-index: 1;
     width: 44px;
     height: 44px;
@@ -161,11 +203,16 @@ const src = '/assets/fri/diggski.mp4?v=alpene-lys-8';
   }
   .close-film svg { filter: drop-shadow(0 1px 2px #08193980); }
   .close-film:hover { color: #fff4dc; background: #08193988; }
-  a:not([hidden]) {
+  p:not([hidden]) {
     position: absolute;
     top: 50%;
     left: 50%;
-    transform: translate(-50%, -50%);
+    translate: -50% -50%;
+    margin: 0;
+    text-align: center;
+    font-size: 1.25rem;
     color: #fff4dc;
   }
+  a { display: block; padding: 12px; color: inherit; }
+  a:focus-visible { outline: 3px solid #ff631b; }
 </style>
