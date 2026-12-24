@@ -1,12 +1,14 @@
+---
+import PlayWord from './PlayWord.astro';
+---
 <!-- A crop of the desk's 1536 × 1024 coordinate space. The steam can
      drift independently while the large scene canvas stays idle. -->
 <div class="desk-details" aria-hidden="true">
   <canvas class="steam" width="200" height="210"></canvas>
   <svg width="750" height="300" viewBox="480 0 750 300">
     <!-- The old video player's own word, in the same pixels as the mountain. -->
-    <g class="play-word" transform="translate(514 134) scale(5.25)" fill="#fff4de" fill-rule="evenodd">
-      <path d="M0 0h3v3H1v2H0ZM1 1v1h1V1ZM4 0h1v4h2v1H4ZM9 0h1v1h1v4h-1V3H9v2H8V1h1ZM9 1v1h1V1ZM12 0h1v2h1V0h1v3h-1v2h-1V3h-1Z"/>
-      <path class="arrow" d="M17 0h1v1h1v1h1v1h-1v1h-1v1h-1Z"/>
+    <g class="play-word" transform="translate(514 134) scale(5.25)" fill="#fff4de">
+      <PlayWord />
     </g>
     <g class="powder">
       <path fill="#052880" d="M504 144Q504 115 536 115C580 114 646 118 681 125Q698 128 698 151C701 192 703 250 699 272Q698 286 682 287C654 291 571 296 520 292Q503 290 503 272Z"/>
@@ -45,7 +47,7 @@
   }
   .desk-details.active { display: block; }
   .play-word { opacity: var(--play, 1); }
-  :global(main:has(.play-film:is(:hover, :focus-visible))) .arrow {
+  :global(main:has(.play-film:is(:hover, :focus-visible)) .play-word .arrow) {
     transform: translateX(1px);
   }
   @media (prefers-reduced-motion: reduce) {

@@ -38,6 +38,7 @@ export function createTube(canvas: HTMLCanvasElement, glass: HTMLElement) {
       Object.assign(glass.style, { top: '0', left: '0', width: '100%', height: '100%' });
       cinema.style.setProperty('--glass-top', safe[0] + 'px');
       cinema.style.setProperty('--glass-right', safe[1] + 'px');
+      cinema.style.setProperty('--glass-left', safe[3] + 'px');
       return;
     }
     const casing = Math.max(9, Math.min(46, small * .04)), black = Math.max(4, casing * .34);
@@ -52,6 +53,7 @@ export function createTube(canvas: HTMLCanvasElement, glass: HTMLElement) {
     Object.assign(glass.style, { top: top - out + 'px', left: left - out + 'px', width: gw + out * 2 + 'px', height: gh + out * 2 + 'px' });
     cinema.style.setProperty('--glass-top', top + 'px');
     cinema.style.setProperty('--glass-right', right + 'px');
+    cinema.style.setProperty('--glass-left', left + 'px');
 
     // The casing, with the short scratchy strokes the desk is painted with.
     ctx.fillStyle = sand;
