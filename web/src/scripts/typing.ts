@@ -1,3 +1,5 @@
+import type { Painting } from './warp';
+
 // Two of his fingers, cut loose from the painting. He types a few words now and
 // then, and taps along when the boom box plays. The sheet holds the keys under
 // each finger and the fingers themselves, in the desk's own pixels.
@@ -8,10 +10,15 @@ const fingers = [
 ];
 
 export function createTyping(ctx: CanvasRenderingContext2D) {
-  const sheet = new Image();
-  sheet.src = '/assets/fri/fingers.webp';
+  let sheet: Painting;
+  const plain = new Image();
+  let paint = (painting: Painting) => painting;
+  plain.src = '/assets/fri/fingers.webp';
   let ready = false;
-  sheet.decode().then(() => { ready = true; }).catch(() => {});
+  plain.decode().then(() => {
+    sheet = paint(plain);
+    ready = true;
+  }).catch(() => {});
   let strokes: { finger: number; at: number; lift: number }[] = [];
   let next = performance.now() + 2500;
 
@@ -31,7 +38,7 @@ export function createTyping(ctx: CanvasRenderingContext2D) {
   const piece = (i: number) => ctx.drawImage(sheet, i * size[0], 0, size[0], size[1], place[0], place[1], size[0], size[1]);
 
   /** On top of the painted desk, in desk coordinates. */
-  return (beat: number | null, tired: boolean) => {
+  const draw = (beat: number | null, tired: boolean) => {
     if (!ready) return;
     const now = performance.now(), up = [0, 0];
     if (beat === null) {
@@ -63,4 +70,10 @@ export function createTyping(ctx: CanvasRenderingContext2D) {
     }
     ctx.restore();
   };
+  /** Paint his fingers over in another light. */
+  draw.relight = (next: typeof paint) => {
+    paint = next;
+    if (ready) sheet = paint(plain);
+  };
+  return draw;
 }

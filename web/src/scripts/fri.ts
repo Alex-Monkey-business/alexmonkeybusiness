@@ -3,9 +3,11 @@ import { banner, createAir } from './air';
 import { createBoombox } from './boombox';
 import { createBackflip, give, impact, land, move, sink, stance } from './backflip';
 import { createDrop } from './drop';
+import { createLight, type Hour, type Kind } from './light';
 import { createPowder, prepare, sequence } from './powder';
 import { createRider } from './rider';
 import { createTyping } from './typing';
+import type { Painting } from './warp';
 import { createWind } from './wind';
 
 // A scroll-controlled camera in two spaces. The second view first occupies
@@ -63,10 +65,14 @@ export async function start() {
     copy.getContext('2d')!.drawImage(image, 0, 0, width, height);
     return copy;
   }
-  let mountain: HTMLCanvasElement | HTMLImageElement = originalSize(preview[0], 1672, 941);
-  let skier: HTMLCanvasElement | HTMLImageElement = originalSize(preview[4], 1536, 1024);
-  let rider: HTMLCanvasElement | HTMLImageElement = originalSize(preview[6], 1536, 1024);
-  let [, desk, trees, chair, , skis] = preview;
+  // The paintings as they are, and as they look at this time of day.
+  let plain: Painting[] = [...preview];
+  plain[0] = originalSize(preview[0], 1672, 941);
+  plain[4] = originalSize(preview[4], 1536, 1024);
+  plain[6] = originalSize(preview[6], 1536, 1024);
+  const kinds: (Kind | undefined)[] = ['mountain', 'desk', 'trees', 'figure', 'figure', 'skis', undefined];
+  let mountain: Painting, desk: Painting, trees: Painting, chair: Painting, skier: Painting, skis: Painting;
+  const light = createLight();
   main.classList.add('ready');
 
   let peakX = 0, peakY = 0, panned = 0;
@@ -88,12 +94,19 @@ export async function start() {
   feather.addColorStop(1, '#0000');
   function prepareBackdrop() {
     layer.globalCompositeOperation = 'source-over';
+    layer.clearRect(0, 0, backdrop.width, backdrop.height);
     layer.drawImage(mountain, 0, 0);
+    if (light.hour !== 'day') {
+      // The sky is painted on its own, so only the land is left here.
+      layer.globalCompositeOperation = 'destination-in';
+      layer.fillStyle = '#000';
+      layer.fill(ridge);
+      return;
+    }
     layer.globalCompositeOperation = 'destination-out';
     layer.fillStyle = feather;
     layer.fillRect(0, 0, backdrop.width, 148);
   }
-  prepareBackdrop();
 
   // Follow the painted ridge in the 1672 × 941 poster.
   const ridge = new Path2D(
@@ -111,11 +124,14 @@ export async function start() {
     const left = peakX - width * .517;
     const height = Math.max((h - peakY) / .834, Math.min(h * 1.24, width * .56));
     const top = peakY - height * .166;
-    ctx.drawImage(mountain, 4, 4, 500, 500, 0, 0, w, h);
+    if (light.sky(ctx, w, h)) {
+      light.heavens(ctx, peakX, peakY, w, h, w * -.1, portrait ? h * -.26 : h * -.082);
+    } else ctx.drawImage(mountain, 4, 4, 500, 500, 0, 0, w, h);
     ctx.drawImage(backdrop, left, top, width, height);
     ctx.save();
     ctx.translate(left, top);
     ctx.scale(width / backdrop.width, height / backdrop.height);
+    light.climbers(ctx);
     if (breath && !reduce.matches) drop.slide(breath);
     ctx.restore();
   }
@@ -123,12 +139,16 @@ export async function start() {
   function summit(peakX: number, peakY: number, zoom: number, over = 0) {
     // Keep the cobalt paper fixed behind the moving ridge. Only sample
     // clear sky from the upper left corner of the original illustration.
-    ctx.fillStyle = '#052fb0';
-    ctx.fillRect(-over, -over, w + 2 * over, h + 2 * over);
-    ctx.save();
-    ctx.globalAlpha = .38;
-    ctx.drawImage(mountain, 4, 4, 500, 500, -over, -over, w + 2 * over, h + 2 * over);
-    ctx.restore();
+    if (light.sky(ctx, w, h, over)) {
+      light.heavens(ctx, peakX, peakY, w, h, w * -.3, h * -.09);
+    } else {
+      ctx.fillStyle = '#052fb0';
+      ctx.fillRect(-over, -over, w + 2 * over, h + 2 * over);
+      ctx.save();
+      ctx.globalAlpha = .38;
+      ctx.drawImage(mountain, 4, 4, 500, 500, -over, -over, w + 2 * over, h + 2 * over);
+      ctx.restore();
+    }
 
     // Zoom uniformly around the summit. Leave room at both sides for the
     // camera to turn without changing scale as it moves across the piste.
@@ -150,6 +170,7 @@ export async function start() {
     }
     ctx.clip(ridge);
     ctx.drawImage(mountain, 0, 0);
+    light.climbers(ctx);
     ctx.restore();
   }
 
@@ -179,14 +200,14 @@ export async function start() {
     const height = width / 3;
     const left = x - width * .52, top = floor - height * .97;
     ctx.drawImage(wind.trees(trees, gust, breeze * drop.shake, width * canvas.width / w), left, top, width, height);
-    if (breeze) drop.trees(left, top, width, breeze);
+    if (breeze) drop.trees(left, top, width, breeze, light.snow('#fff6e6'));
   }
 
   function lift(x: number, y: number, size: number, slope: number, margin = 0) {
     ctx.beginPath();
     ctx.moveTo(-margin, y - (x + margin) * slope);
     ctx.lineTo(w + margin, y + (w + margin - x) * slope);
-    ctx.strokeStyle = '#142246';
+    ctx.strokeStyle = light.cable;
     ctx.lineWidth = Math.max(1, size * .012);
     ctx.stroke();
     chairShown = true;
@@ -227,6 +248,7 @@ export async function start() {
     ctx.translate(-602, -204);
     box.draw(desk, slow > 20);
     if (!reduce.matches && t < .48) typing(box.beat, slow > 20);
+    light.screen(ctx, 1 - ease(.05, .4, t));
     // The buried tails sit 82% of the way down the cutout. Keep the poles
     // clear of the lettering on desktop and inside the frame on mobile.
     const skiHeight = portrait ? Math.min(1190, h * .449 / glass) : 1140;
@@ -246,9 +268,53 @@ export async function start() {
   });
   const typing = createTyping(ctx), wind = createWind();
   let atDesk = false;
-  const first = createRider(ctx, () => skier);
+  let first: ReturnType<typeof createRider>;
   let second: ReturnType<typeof createBackflip> | undefined;
   const powder = createPowder(ctx);
+
+  // Turning the light fades from what was on the screen a moment ago.
+  const earlier = document.createElement('canvas');
+  let fading = 0;
+  function relight(hour: Hour) {
+    light.set(hour, plain[0]);
+    [mountain, desk, trees, chair, skier, skis] = plain.map((painting, i) => {
+      const kind = kinds[i];
+      return kind ? light.on(painting, kind) : painting;
+    });
+    if (light.hour !== 'day') {
+      const inside = (mountain as HTMLCanvasElement).getContext('2d')!;
+      inside.globalCompositeOperation = 'destination-out';
+      inside.lineWidth = 12;
+      inside.stroke(ridge);
+      inside.globalCompositeOperation = 'destination-over';
+      inside.drawImage(light.on(plain[0], 'ridge'), 0, 0);
+    }
+    light.glass(desk);
+    prepareBackdrop();
+    typing.relight(sheet => light.on(sheet, 'fingers'));
+    box.relight(part => light.on(part, 'box'), light.snow('#fff8ec'), light.hour === 'night' ? '#a99a9c' : '#f7e2bf');
+    // Both riders are cut from the paintings, so they have to be cut again.
+    first = createRider(ctx, skier, lining => light.on(lining, 'figure'));
+    second = undefined;
+  }
+  const hours: Hour[] = ['day', 'evening', 'night'];
+  const following = () => hours[(hours.indexOf(light.hour) + 1) % hours.length];
+  relight((document.documentElement.dataset.light ?? 'day') as Hour);
+  const turn = controls.querySelector<HTMLButtonElement>('.turn-light')!;
+  turn.ariaLabel = turn.dataset[following()]!;
+  // It takes a graphics card, so without one there is nothing to turn.
+  const turns = light.able();
+  turn.addEventListener('click', () => {
+    if (!reduce.matches) {
+      earlier.width = canvas.width;
+      earlier.height = canvas.height;
+      earlier.getContext('2d')!.drawImage(canvas, 0, 0);
+      fading = 1;
+    }
+    relight(following());
+    turn.ariaLabel = turn.dataset[following()]!;
+    request();
+  });
 
   function jump(u: number) {
     // Project one constant-speed pass and a gravity arc through the same
@@ -340,7 +406,7 @@ export async function start() {
   function shadow(x: number, y: number, wide: number, alpha: number) {
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = '#6f7fd0';
+    ctx.fillStyle = light.snow('#6f7fd0');
     ctx.beginPath();
     ctx.ellipse(x, y + reach() * .03, reach() * wide, reach() * .035, -.09, 0, Math.PI * 2);
     ctx.fill();
@@ -350,7 +416,7 @@ export async function start() {
   function flip(u: number) {
     const size = reach(), x = pass(u);
     shadow(x, floor(u), .5 - .1 * u, .3 * ease(.6, 1, u));
-    second ??= createBackflip(ctx, rider, desk);
+    second ??= createBackflip(ctx, plain[6], plain[1], light.dusk);
     second(move(u), x, height(u), size * mix(.88, 1, u));
   }
 
@@ -371,7 +437,7 @@ export async function start() {
         low.unshift([x + size * .12, mid + wide]);
       }
       ctx.globalAlpha = alpha;
-      ctx.fillStyle = color;
+      ctx.fillStyle = light.snow(color);
       ctx.beginPath();
       for (const [x, y] of [...top, ...low]) ctx.lineTo(x, y);
       ctx.closePath();
@@ -385,7 +451,7 @@ export async function start() {
     }
     // Crumbs of snow thrown out along the edges, as in the painted tracks.
     const random = sequence(71);
-    ctx.fillStyle = '#8f9bdc';
+    ctx.fillStyle = light.snow('#8f9bdc');
     for (let i = 0; i < 90; i++) {
       const at = random() ** 1.7, side = random(), away = random() ** 2, r = .5 + random();
       if (at > end) continue;
@@ -409,7 +475,7 @@ export async function start() {
       const e = q * runOut / flight, size = reach() * (1 + .12 * e + 2 * e * e);
       const [x, y, slope] = line(q), deep = sink(e);
       const pose = land(e, slope * 180 / Math.PI);
-      second ??= createBackflip(ctx, rider, desk);
+      second ??= createBackflip(ctx, plain[6], plain[1], light.dusk);
       if (e < .06) shadow(x, y, .4, .3 * (1 - e / .06));
       ctx.save();
       ctx.save();
@@ -545,6 +611,7 @@ export async function start() {
     play.hidden = !atDesk;
     details.classList.toggle('active', atDesk);
     details.classList.toggle('waiting', atDesk && intro < .15);
+    turn.hidden = !turns || intro >= .15;
     if (!atDesk) box.place(false);
     if (intro < 1) {
       const { x, y, unit } = office(intro);
@@ -554,6 +621,12 @@ export async function start() {
         play.style.width = Math.max(44, 196 * unit) + 'px';
         play.style.height = Math.max(44, 176 * unit) + 'px';
         box.place(intro < .3, x, y, unit, openingHeight);
+        // The sun on the monitor, or the top of the mountain on a phone.
+        const small = 72 * unit < 24, size = small ? Math.min(120, h * .2) : Math.min(80, 72 * unit);
+        const [sunX, sunY] = small ? [w * (portrait ? .76 : .554), openingHeight * (portrait ? .356 : .197) + size * .4]
+          : [x + 58.5 * unit, y - 43.6 * unit];
+        turn.style.transform = `translate(${sunX}px,${sunY}px) translate(-50%, -50%)`;
+        turn.style.width = turn.style.height = size + 'px';
         // Match the SVG crop to the monitor centre (602, 204). Fade back
         // to the original pixels before the view through the glass opens.
         details.style.transform = `translate(${x - 122 * unit}px, ${y - 204 * unit}px) scale(${unit})`;
@@ -595,6 +668,12 @@ export async function start() {
       }
     } else {
       piste(run, 1, settled);
+    }
+    if (fading) {
+      ctx.save();
+      ctx.globalAlpha = ease(0, 1, fading);
+      ctx.drawImage(earlier, 0, 0, w, h);
+      ctx.restore();
     }
     show(title, 1 - ease(.01, .38, intro));
     if (!still) title.style.transform = `translate(${-intro * w * .36 - dx * 10}px, ${-dy * 8}px) rotate(-5deg) scale(${1 + intro})`;
@@ -641,9 +720,11 @@ export async function start() {
     const moving = Math.abs(goal - position) > .0001 || Math.abs(sway) + Math.abs(swing) > .0012 ||
       Math.abs(mouseX - dx) + Math.abs(mouseY - dy) > .005;
     if (Math.abs(goal - position) <= .0001) position = goal;
+    // Scrolling away from the picture that is fading out hurries it along.
+    if (fading) fading = Math.max(0, fading - Math.min(50, elapsed) / (position === before ? 1500 : 250));
     paint(position);
     const seated = atDesk && !film.open;
-    if (moving || (seated && box.moving)) request();
+    if (moving || fading || (seated && box.moving)) request();
     else if (seated && breath && !reduce.matches) {
       request();
       idle = true;
@@ -656,6 +737,7 @@ export async function start() {
   function resize() {
     const changed = w !== canvas.clientWidth || h !== canvas.clientHeight ||
       openingHeight !== stage.clientHeight;
+    if (changed) fading = 0;
     w = canvas.clientWidth;
     h = canvas.clientHeight;
     length = Math.max(1, main.offsetHeight - controls.clientHeight);
@@ -699,18 +781,8 @@ export async function start() {
   if (!reduce.matches) prepare();
 
   // Keep the scene interactive on slow connections, even if a detail fails.
-  const full = await Promise.all(names.map((name, i) => load(name).catch(() => preview[i])));
-  if (full[0].naturalWidth === backdrop.width) {
-    mountain = full[0];
-    prepareBackdrop();
-  }
-  if (full[4].naturalWidth === 1536) {
-    skier = full[4];
-  }
-  if (full[6].naturalWidth === 1536) rider = full[6];
-  [, desk, trees, chair, , skis] = full;
-  // He is cut from both paintings, so cut him again from the sharp ones.
-  second = undefined;
+  plain = await Promise.all(names.map((name, i) => load(name).catch(() => plain[i])));
+  relight(light.hour);
   loaded = true;
   request();
 }

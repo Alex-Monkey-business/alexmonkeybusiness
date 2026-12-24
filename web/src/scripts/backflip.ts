@@ -89,7 +89,7 @@ export function stance(p: Pose) {
   return (88 * Math.cos(p.thigh * rad) + 88 * Math.cos(p.shin * rad) + 42 - weight(p)[1]) / 400;
 }
 
-export function createBackflip(ctx: CanvasRenderingContext2D, rider: Painting, desk: Painting) {
+export function createBackflip(ctx: CanvasRenderingContext2D, rider: Painting, desk: Painting, dusk?: string) {
   const layer = document.createElement('canvas');
   layer.width = layer.height = 1200;
   const body = layer.getContext('2d')!;
@@ -297,6 +297,14 @@ export function createBackflip(ctx: CanvasRenderingContext2D, rider: Painting, d
     onSpine(104, () => head(-p.nod * rad));
     onSpine(104, hood);
     reach(false, p.near, p.nearFore, p.nearPole);
+
+    if (dusk) {
+      c.save();
+      c.globalCompositeOperation = 'source-atop';
+      c.fillStyle = dusk;
+      c.fillRect(-400, -400, 800, 800);
+      c.restore();
+    }
 
     // Turn about his centre of mass, so opening up doesn't bend the flight.
     const [cx, cy] = weight(p);

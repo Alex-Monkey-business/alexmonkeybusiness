@@ -50,7 +50,7 @@ export function createDrop(ctx: CanvasRenderingContext2D) {
     /** How hard the ground is shaking, 0 to 1. */
     get shake() { return force * Math.exp(-age() * 2.1); },
     /** Snow off the branches. The forest is `width` wide with its corner at (x, y). */
-    trees(x: number, y: number, width: number, strength: number) {
+    trees(x: number, y: number, width: number, strength: number, flake: string) {
       const t = age();
       if (t > 3) return;
       ctx.save();
@@ -64,7 +64,7 @@ export function createDrop(ctx: CanvasRenderingContext2D) {
         ctx.globalAlpha = strength * .42 * Math.min(1, a * 6) * (1 - a) ** 1.3;
         ctx.drawImage(cloudlet(i), v.x - wide / 2 - 8 * a, v.y - 16 + 26 * a, wide, high);
       }
-      ctx.fillStyle = '#fff6e6';
+      ctx.fillStyle = flake;
       for (const p of specks) {
         const a = (t - p.wait) / p.life;
         if (a <= 0 || a >= 1 || (force < 1 && !p.v.own)) continue;

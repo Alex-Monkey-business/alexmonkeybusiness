@@ -1,0 +1,27 @@
+---
+interface Props { english: boolean }
+const { english } = Astro.props;
+---
+<!-- Lies over the pixel sun on the monitor, or over the summit where the
+     monitor is too small to hit. -->
+<button type="button" hidden class="turn-light"
+  data-day={english ? 'Turn to daylight' : 'Skru til dagslys'}
+  data-evening={english ? 'Turn to evening' : 'Skru til kveld'}
+  data-night={english ? 'Turn to night' : 'Skru til natt'}></button>
+
+<style>
+  button {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 1;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:focus-visible { outline: 3px solid #ff631b; outline-offset: 2px; }
+</style>

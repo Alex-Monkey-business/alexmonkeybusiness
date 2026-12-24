@@ -10,6 +10,9 @@ import PlayWord from './PlayWord.astro';
     <g class="play-word" transform="translate(514 134) scale(5.25)" fill="#fff4de">
       <PlayWord />
     </g>
+    <!-- The painted sun lights up when it is about to be turned. -->
+    <path class="rays" transform="translate(640.5 140.5) scale(5)" shape-rendering="crispEdges"
+      d="M3-2h2v1H3ZM3 9h2v1H3ZM-2 3h1v2h-1ZM9 3h1v2H9ZM-1-1h1v1h-1ZM8-1h1v1H8ZM-1 8h1v1h-1ZM8 8h1v1H8Z"/>
     <g class="powder">
       <path fill="#052880" d="M504 144Q504 115 536 115C580 114 646 118 681 125Q698 128 698 151C701 192 703 250 699 272Q698 286 682 287C654 291 571 296 520 292Q503 290 503 272Z"/>
       <g fill="#fff4de">
@@ -53,6 +56,10 @@ import PlayWord from './PlayWord.astro';
   @media (prefers-reduced-motion: reduce) {
     .powder, .steam { display: none; }
   }
+  .rays { fill: #ff7028; opacity: 0; }
+  :global([data-light=night]) .rays { fill: #fff4de; }
+  :global(main:has(.turn-light:is(:hover, :focus-visible)) .rays) { opacity: 1; }
+  :global(main:has(.turn-light:is(:hover, :focus-visible)) .powder.powder) { animation: none; }
   .powder { opacity: var(--alert, 0); }
   /* Stop the idle cycle exactly when the scroll-driven alert is fully lit. */
   .waiting .powder { animation: bulletin 15s ease-in-out infinite; }

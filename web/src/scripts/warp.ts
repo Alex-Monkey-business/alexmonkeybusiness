@@ -8,7 +8,7 @@ void main() { uv = vec2(at.x, 1. - at.y); gl_Position = vec4(at * 2. - 1., 0, 1)
 /** `body` is the fragment shader, with the paintings as `one` and `two`. */
 export function createWarp(body: string) {
   const canvas = document.createElement('canvas');
-  const places = new Map<string, WebGLUniformLocation | null>(), sources: Painting[] = [];
+  const places = new Map<string, WebGLUniformLocation | null>(), sources: Painting[] = [], textures: WebGLTexture[] = [];
   let gl: WebGL2RenderingContext | null = null, ready = false, program: WebGLProgram;
 
   function prepare() {
@@ -45,7 +45,7 @@ ${body}`;
     paintings.forEach((painting, i) => {
       if (sources[i] === painting) return;
       gl!.activeTexture(gl!.TEXTURE0 + i);
-      gl!.bindTexture(gl!.TEXTURE_2D, gl!.createTexture());
+      gl!.bindTexture(gl!.TEXTURE_2D, textures[i] ??= gl!.createTexture()!);
       gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_WRAP_S, gl!.CLAMP_TO_EDGE);
       gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_WRAP_T, gl!.CLAMP_TO_EDGE);
       gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_MIN_FILTER, gl!.LINEAR_MIPMAP_LINEAR);

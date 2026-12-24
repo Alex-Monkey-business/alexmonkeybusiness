@@ -20,7 +20,7 @@ const kneeShadow = new Path2D('M477 470L651 323L825 317L837 363L775 483L485 563Z
 // The coat under the knees, from the deepest fold to the lit cloth.
 const shell = ['#a75c13', '#d8841a', '#673015', '#7e420b', '#ea9214', '#ffb320', '#8a430d', '#a95c0d'];
 
-export function createRider(ctx: CanvasRenderingContext2D, painting: () => Painting) {
+export function createRider(ctx: CanvasRenderingContext2D, painting: Painting, coat: (lining: Painting) => Painting) {
   // Paint the fabric hidden by the tucked knees once, in torso coordinates.
   // The hem stays with the jacket and the knees occlude it as they rise.
   const lining = document.createElement('canvas');
@@ -49,7 +49,7 @@ export function createRider(ctx: CanvasRenderingContext2D, painting: () => Paint
   // buckle or moving the waist.
   cloth.globalCompositeOperation = 'source-atop';
   cloth.globalAlpha = .14;
-  cloth.drawImage(painting(), 516, 398, 270, 158, 440, 270, 550, 286);
+  cloth.drawImage(painting, 516, 398, 270, 158, 440, 270, 550, 286);
   const grain = document.createElement('canvas');
   grain.width = 256;
   grain.height = 90;
@@ -61,6 +61,7 @@ export function createRider(ctx: CanvasRenderingContext2D, painting: () => Paint
   }
   paper.putImageData(noise, 0, 0);
   cloth.drawImage(grain, 475, 285, 512, 180);
+  const under = coat(lining);
 
   const pivot = (x: number, y: number, angle: number) => {
     ctx.translate(x, y);
@@ -71,14 +72,13 @@ export function createRider(ctx: CanvasRenderingContext2D, painting: () => Paint
   /** Draw in the painting's own coordinates: `swing` turns the pole at the
       wrist, `pitch` turns the legs and skis at the hip. */
   return (swing: number, pitch: number) => {
-    const skier = painting();
     ctx.save();
     pivot(344, 534, swing);
     ctx.clip(pole);
-    ctx.drawImage(skier, 0, 0);
+    ctx.drawImage(painting, 0, 0);
     ctx.restore();
 
-    ctx.drawImage(lining, 430, 250);
+    ctx.drawImage(under, 430, 250);
     ctx.strokeStyle = '#423748';
     ctx.lineWidth = 12;
     ctx.beginPath();
@@ -87,7 +87,7 @@ export function createRider(ctx: CanvasRenderingContext2D, painting: () => Paint
     ctx.stroke();
     ctx.save();
     ctx.clip(jacket, 'evenodd');
-    ctx.drawImage(skier, 0, 0);
+    ctx.drawImage(painting, 0, 0);
     ctx.restore();
 
     ctx.save();
@@ -99,7 +99,7 @@ export function createRider(ctx: CanvasRenderingContext2D, painting: () => Paint
     ctx.fill(legs);
     ctx.restore();
     ctx.clip(legs);
-    ctx.drawImage(skier, 0, 0);
+    ctx.drawImage(painting, 0, 0);
     ctx.restore();
   };
 }

@@ -5,6 +5,7 @@ import titleFont from '@fontsource-variable/archivo/files/archivo-latin-standard
 import { contact } from '../../data/contact';
 import AlpineIcon from '../AlpineIcon.astro';
 import BoomBox from '../BoomBox.astro';
+import LightSwitch from '../LightSwitch.astro';
 import DeskDetails from '../DeskDetails.astro';
 import SkiFilm from '../SkiFilm.astro';
 import { HTML_LANG, LANGS, langFromUrl, path } from '../../i18n';
@@ -52,6 +53,13 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
       <link rel="preload" as="image" href={`/assets/fri/preview/${name}.webp`} />
     )}
     <title>{title}</title>
+    <!-- Before the first paint, so the page never opens in the wrong light. -->
+    <script is:inline>
+      {
+        const hour = new Date().getHours();
+        document.documentElement.dataset.light = hour >= 21 || hour < 6 ? 'night' : hour >= 16 ? 'evening' : 'day';
+      }
+    </script>
   </head>
   <body>
     <main id="start" class="loading">
@@ -63,6 +71,7 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
       <div class="controls">
         <h1>Alex<br />Monkey<br />Business</h1>
         <SkiFilm english={english} />
+        <LightSwitch english={english} />
         <BoomBox english={english} />
         <a class="cue" href="#inn">
           <svg width="22" height="26" viewBox="0 0 22 26" fill="none" aria-hidden="true">
@@ -94,7 +103,10 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
       import { startSporing } from '../../lib/sporing.js';
       import { start } from '../../scripts/fri';
       startSporing({ prosjekt: 'alexmonkeybusiness', feil: true });
-      start().catch(console.error).finally(() => document.querySelector('main')!.classList.remove('loading'));
+      start().catch(error => {
+        console.error(error);
+        document.documentElement.dataset.light = 'day';
+      }).finally(() => document.querySelector('main')!.classList.remove('loading'));
     </script>
   </body>
 </html>
@@ -109,7 +121,11 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
     letter-spacing: -.025em;
     --pad: clamp(21px, 4vw, 94px);
     --ink: #081f54;
+    --halo: #fff5df;
+    --sky: #063598;
   }
+  html[data-light=evening] { --halo: #cfd6f8; --sky: #0a2fb4; background: #a9b4ea; }
+  html[data-light=night] { --halo: #a3b7f6; --sky: #04106a; background: #7d97e8; }
   /* Initial fragment navigation should settle before the camera starts. */
   @media (prefers-reduced-motion: no-preference) {
     html:has(main.ready) { scroll-behavior: smooth; }
@@ -128,7 +144,7 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
   }
   .stage {
     height: 100lvh;
-    background: #063598;
+    background: var(--sky);
   }
   main:not(.loading, .ready) .stage { background: #063598 url('/assets/fri/summit.webp') center / cover; }
   .ready .stage { height: 100svh; overflow: visible; }
@@ -177,7 +193,7 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
     color: var(--ink);
     font-size: clamp(16px, 1.3vw, 22px);
     font-weight: 550;
-    text-shadow: 0 1px 4px #fff5df, 0 0 2px #fff5df;
+    text-shadow: 0 1px 4px var(--halo), 0 0 2px var(--halo);
     white-space: nowrap;
   }
   .x { margin-left: auto; }

@@ -69,7 +69,9 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
   let clock = 0, groove = 0, thump = 0, energy = 0, last = 0, kicked = false;
   const nod: Spring = { at: 0, v: 0 }, rock: Spring = { at: 0, v: 0 }, pom: Spring = { at: 0, v: 0 };
   const body = createWarp(lean);
-  let shell: HTMLImageElement | undefined, cone: HTMLImageElement | undefined;
+  let shell: Painting | undefined, cone: Painting | undefined;
+  const plain: Record<string, HTMLImageElement> = {};
+  let paint = (painting: Painting) => painting, flake = '#fff8ec', rim = '#f7e2bf';
   let source: Painting | undefined, seated: HTMLCanvasElement, head: HTMLCanvasElement, drift: HTMLCanvasElement;
   const crumbs: { x: number; y: number; vx: number; vy: number; r: number }[] = [];
 
@@ -77,9 +79,15 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
     const image = new Image();
     image.src = `/assets/fri/boom-${name}.webp?v=2`;
     image.decode().then(() => {
-      if (name === 'body') shell = image; else cone = image;
+      plain[name] = image;
+      relight();
       request();
     }).catch(() => {});
+  }
+
+  function relight() {
+    if (plain.body) shell = paint(plain.body);
+    if (plain.cone) cone = paint(plain.cone);
   }
 
   function changed() {
@@ -280,7 +288,7 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
       ctx.restore();
     }
     ctx.lineWidth = 3.5;
-    ctx.strokeStyle = '#f7e2bf';
+    ctx.strokeStyle = rim;
     for (const x of [416, 464]) {
       ctx.save();
       ctx.translate(x, 303);
@@ -298,7 +306,7 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
     keys();
     ctx.restore();
     ctx.drawImage(drift, 0, 0);
-    ctx.fillStyle = '#fff8ec';
+    ctx.fillStyle = flake;
     if (!still()) for (const { x, y, r } of crumbs) {
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -313,6 +321,13 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
       step(performance.now());
       man(desk, tired);
       box();
+    },
+    /** Paint the box over in another light, and what it kicks up. */
+    relight(next: typeof paint, snow: string, reels: string) {
+      paint = next;
+      flake = snow;
+      rim = reels;
+      relight();
     },
     /** Lay the buttons over the painted box. */
     place(visible: boolean, x = 0, y = 0, unit = 0, floor = 0) {

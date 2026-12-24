@@ -62,8 +62,27 @@ function dust(seed: number) {
 // Mix each cloud once, in a quiet moment after the first paint.
 const seeds = [11, 23, 37, 58];
 const mixed: HTMLCanvasElement[] = [];
+let tinted: HTMLCanvasElement[] = [], tint: string | undefined, tone = (color: string) => color;
 export function cloudlet(i: number) {
-  return mixed[i % seeds.length] ??= dust(seeds[i % seeds.length]);
+  i %= seeds.length;
+  const cloud = mixed[i] ??= dust(seeds[i]);
+  if (!tint || tinted[i]) return tinted[i] ?? cloud;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = cloud.width;
+  const c = canvas.getContext('2d')!;
+  c.drawImage(cloud, 0, 0);
+  c.globalCompositeOperation = 'multiply';
+  c.fillStyle = tint;
+  c.fillRect(0, 0, canvas.width, canvas.width);
+  c.globalCompositeOperation = 'destination-in';
+  c.drawImage(cloud, 0, 0);
+  return tinted[i] = canvas;
+}
+/** The light on it: a colour for the clouds, and what becomes of a colour in the snow. */
+export function cast(cloud: string | undefined, snow: (color: string) => string) {
+  tint = cloud;
+  tone = snow;
+  tinted = [];
 }
 export function prepare(i = 0) {
   if (i >= seeds.length) return;
@@ -106,7 +125,7 @@ export function createPowder(ctx: CanvasRenderingContext2D) {
       ctx.translate(-x - p.dx * reach * out, -y - p.dy * reach * out * (1 - .5 * age * age) + size * .13);
     }
     if (front) {
-      ctx.fillStyle = '#fff8ea';
+      ctx.fillStyle = tone('#fff8ea');
       for (const f of flecks) {
         const age = (q - f.birth) / .42;
         if (age <= 0 || age >= 1) continue;
@@ -169,9 +188,9 @@ export function createPowder(ctx: CanvasRenderingContext2D) {
     ctx.save();
     ctx.globalAlpha = Math.min(1, amount * 1.05) ** 2.2;
     const haze = ctx.createLinearGradient(0, 0, 0, h);
-    haze.addColorStop(0, '#dfe2f6');
-    haze.addColorStop(.55, '#fbf2e6');
-    haze.addColorStop(1, '#fdeedb');
+    haze.addColorStop(0, tone('#dfe2f6'));
+    haze.addColorStop(.55, tone('#fbf2e6'));
+    haze.addColorStop(1, tone('#fdeedb'));
     ctx.fillStyle = haze;
     ctx.fillRect(0, 0, w, h);
     for (let i = 0; i < 12; i++) {
