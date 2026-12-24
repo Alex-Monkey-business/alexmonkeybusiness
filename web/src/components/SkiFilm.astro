@@ -2,8 +2,8 @@
 interface Props { english: boolean }
 const { english } = Astro.props;
 const title = english ? 'The Alps ’13' : 'Alpene ’13';
-const wide = '/assets/fri/diggski.mp4?v=tusj-1';
-const tall = '/assets/fri/diggski-hoy.mp4?v=tusj-1';
+const wide = '/assets/fri/diggski.mp4?v=tusj-2';
+const tall = '/assets/fri/diggski-hoy.mp4?v=tusj-2';
 ---
 <button type="button" hidden class="play-film" aria-haspopup="dialog" aria-controls="ski-film"
   aria-label={english ? 'Play ski film from the Alps, 2013' : 'Spill av skifilm fra Alpene, 2013'}></button>
@@ -13,6 +13,7 @@ const tall = '/assets/fri/diggski-hoy.mp4?v=tusj-1';
       <svg width="21" height="21" viewBox="0 0 24 24" aria-hidden="true">
         <path d="M4 4 20 20 M4 20 20 4" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
       </svg>
+      <span>{english ? 'Close' : 'Lukk'}</span>
     </button>
     <button class="toggle-film" type="button" aria-label={english ? 'Pause film' : 'Sett på pause'}
       data-resume={english ? 'Resume film' : 'Fortsett filmen'}>
@@ -159,7 +160,7 @@ const tall = '/assets/fri/diggski-hoy.mp4?v=tusj-1';
   .paused {
     display: none;
     position: absolute;
-    top: 50%;
+    top: var(--glass-middle, 50%);
     left: 50%;
     translate: -50% -50%;
     width: clamp(76px, 12vmin, 112px);
@@ -203,9 +204,35 @@ const tall = '/assets/fri/diggski-hoy.mp4?v=tusj-1';
   }
   .close-film svg { filter: drop-shadow(0 1px 2px #08193980); }
   .close-film:hover { color: #fff4dc; background: #08193988; }
+  .close-film span { display: none; }
+  /* On the old mobile the way out is a key you can press. */
+  .phone { background: #061435; }
+  .phone .close-film {
+    top: var(--key-top);
+    right: auto;
+    left: 50%;
+    translate: -50% 0;
+    width: 148px;
+    height: 54px;
+    border: 2px solid #0a1550;
+    border-radius: 27px;
+    color: #081f54;
+    font: inherit;
+    font-size: 1.125rem;
+    font-weight: 750;
+    background: linear-gradient(#ff7a3d, #ff5a1c 45%, #ee4408);
+    box-shadow: inset 0 3px 0 -1px #ffc09a, 0 5px 0 #081a6b;
+  }
+  .phone .close-film:active {
+    translate: -50% 4px;
+    box-shadow: inset 0 3px 0 -1px #ffc09a, 0 1px 0 #081a6b;
+  }
+  .phone .close-film svg { display: none; }
+  .phone .close-film span { display: block; }
+  .phone .close-film:focus-visible { outline-color: #fff4dc; outline-offset: 4px; }
   p:not([hidden]) {
     position: absolute;
-    top: 50%;
+    top: var(--glass-middle, 50%);
     left: 50%;
     translate: -50% -50%;
     margin: 0;

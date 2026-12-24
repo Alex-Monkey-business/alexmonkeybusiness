@@ -1,4 +1,7 @@
+import { paintHandset } from './handset';
+
 // The old monitor from the desk, close up: the film plays behind its glass.
+// On a phone held upright an old mobile takes its place.
 // Colours are picked from the painting. Only the frame is drawn, the middle
 // stays clear.
 const sand = '#dfae86', light = '#f6d6b2', shade = '#a8724d', deep = '#7d4f36', rim = '#15100e';
@@ -32,6 +35,15 @@ export function createTube(canvas: HTMLCanvasElement, glass: HTMLElement) {
     // A notch or a home bar eats into the casing, never into the film.
     const pad = getComputedStyle(box);
     const safe = [pad.paddingTop, pad.paddingRight, pad.paddingBottom, pad.paddingLeft].map(parseFloat);
+    const cinema = box.parentElement!, phone = w <= 600 && h > w * 1.25;
+    cinema.classList.toggle('phone', phone);
+    if (phone) {
+      const { glass: view, key } = paintHandset(ctx, w, h, safe);
+      Object.assign(glass.style, { top: view.y + 'px', left: view.x + 'px', width: view.w + 'px', height: view.h + 'px' });
+      cinema.style.setProperty('--glass-middle', view.y + view.h / 2 + 'px');
+      cinema.style.setProperty('--key-top', key + 'px');
+      return;
+    }
     const small = Math.min(w, h);
     const casing = Math.max(9, Math.min(46, small * .04)), black = Math.max(4, casing * .34);
     let [top, right, bottom, left] = safe.map(inset => Math.max(casing, inset + casing * .5) + black);
@@ -43,8 +55,9 @@ export function createTube(canvas: HTMLCanvasElement, glass: HTMLElement) {
     const gw = w - left - right, gh = h - top - bottom;
     const r = Math.min(gw, gh) * .085, out = Math.min(casing * .3, small * .012);
     Object.assign(glass.style, { top: top - out + 'px', left: left - out + 'px', width: gw + out * 2 + 'px', height: gh + out * 2 + 'px' });
-    box.parentElement!.style.setProperty('--glass-top', top + 'px');
-    box.parentElement!.style.setProperty('--glass-right', right + 'px');
+    cinema.style.setProperty('--glass-top', top + 'px');
+    cinema.style.setProperty('--glass-right', right + 'px');
+    cinema.style.setProperty('--glass-middle', top + gh / 2 + 'px');
 
     // The casing, with the short scratchy strokes the desk is painted with.
     ctx.fillStyle = sand;
