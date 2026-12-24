@@ -9,6 +9,8 @@ const names = Object.keys(beats) as Track[];
 // The box is painted flat, 840 × 600, then set down at a slight angle.
 const flat = [.4, .014, 0, .4, 625, 757] as const;
 const speakers = [[236, 352], [644, 352]];
+// The painted cassette keys: stop, play and forward. Same size, side by side.
+const key = { play: 422, forward: 461, top: 373, width: 36, face: 94, side: 13 };
 /** Where the box sits, for the button on top of it. */
 const spot = { x: 800, y: 868, width: 312, height: 236, foot: 990 };
 
@@ -23,7 +25,7 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
   const hush = document.querySelector<HTMLButtonElement>('.stop-music')!;
   const audio = new Audio();
   audio.preload = 'none';
-  let track = 0, playing = false, hover = false;
+  let track = 0, playing = false, hover = false, forward = false;
   let clock = 0, groove = 0, thump = 0, last = 0, kicked = false;
   let shell: HTMLImageElement | undefined, cone: HTMLImageElement | undefined;
   let source: Painting | undefined, seated: HTMLCanvasElement, head: HTMLCanvasElement, drift: HTMLCanvasElement;
@@ -31,7 +33,7 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
 
   for (const name of ['body', 'cone']) {
     const image = new Image();
-    image.src = `/assets/fri/boom-${name}.webp`;
+    image.src = `/assets/fri/boom-${name}.webp?v=2`;
     image.decode().then(() => {
       if (name === 'body') shell = image; else cone = image;
       request();
@@ -61,7 +63,17 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
   }
   for (const event of ['play', 'playing', 'waiting', 'pause', 'error']) audio.addEventListener(event, changed);
   audio.addEventListener('ended', skip);
-  play.addEventListener('click', () => audio.paused || audio.error ? start() : audio.pause());
+  play.addEventListener('click', e => {
+    // With a mouse you can hit the forward key itself. A finger can't.
+    const box = play.getBoundingClientRect(), across = (e.clientX - box.left - box.width / 2) / box.width * spot.width / flat[0];
+    const down = (e.clientY - box.top - box.height / 2) / box.height * spot.height / flat[3];
+    if (e.detail && matchMedia('(pointer: fine)').matches && across > 20 && across < 72 && down > 80) {
+      forward = true;
+      setTimeout(() => { forward = false; request(); }, 180);
+      skip();
+    } else if (audio.paused || audio.error) start();
+    else audio.pause();
+  });
   hush.addEventListener('click', () => audio.pause());
   next.addEventListener('click', skip);
   play.addEventListener('pointerenter', e => { hover = e.pointerType === 'mouse'; request(); });
@@ -176,6 +188,24 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
     ctx.drawImage(seated, 0, 0);
   }
 
+  /** Play stays down for as long as the tape runs. */
+  function keys() {
+    const { top, width, face, side } = key, sunk = side - 4;
+    const press = (x: number) => {
+      ctx.fillStyle = '#0a0d28';
+      ctx.fillRect(x - 1.5, top - 1.5, width + 3, face + side + 3);
+      ctx.drawImage(shell!, x, top, width, face, x, top + sunk, width, face);
+      ctx.fillStyle = 'rgba(10, 13, 40, .07)';
+      ctx.fillRect(x, top + sunk, width, face);
+    };
+    if (!audio.paused && !audio.error) press(key.play);
+    else if (hover) {
+      ctx.fillStyle = 'rgba(255, 246, 222, .22)';
+      ctx.fillRect(key.play + 1, top + 1, width - 2, face - 2);
+    }
+    if (forward) press(key.forward);
+  }
+
   function box() {
     if (!shell || !cone) return;
     const push = still() ? 0 : thump;
@@ -215,19 +245,7 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
       ctx.stroke();
       ctx.restore();
     }
-    ctx.translate(440, 419);
-    if (hover) ctx.scale(1.18, 1.18);
-    ctx.fillStyle = '#fff6de';
-    ctx.beginPath();
-    if (!audio.paused && !audio.error) {
-      ctx.rect(-26, -29, 18, 58);
-      ctx.rect(8, -29, 18, 58);
-    } else {
-      ctx.moveTo(-22, -33);
-      ctx.lineTo(34, 0);
-      ctx.lineTo(-22, 33);
-    }
-    ctx.fill();
+    keys();
     ctx.restore();
     ctx.drawImage(drift, 0, 0);
     ctx.fillStyle = '#fff8ec';
