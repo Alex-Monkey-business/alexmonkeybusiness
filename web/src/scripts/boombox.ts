@@ -1,18 +1,16 @@
-import beats from '../data/beat.json';
+import rhythm from '../data/beat.json';
 
 // The boom box in the snow, and the man who can't sit still when it plays.
 // Everything is drawn in the desk's 1536 × 1024 coordinate space.
 type Painting = HTMLCanvasElement | HTMLImageElement;
-type Track = keyof typeof beats;
-const names = Object.keys(beats) as Track[];
 
 // The box is painted flat, 840 × 600, then set down at a slight angle.
 const flat = [.4, .014, 0, .4, 625, 757] as const;
 const speakers = [[236, 352], [644, 352]];
 // The painted cassette keys: stop, play and forward. Same size, side by side.
-const key = { play: 422, forward: 461, top: 373, width: 36, face: 94, side: 13 };
+const key = { play: 422, top: 373, width: 36, face: 94, side: 13 };
 /** Where the box sits, for the button on top of it. */
-const spot = { x: 800, y: 868, width: 312, height: 236, foot: 990 };
+const spot = { x: 800, y: 868, width: 312, height: 236 };
 
 // Along the top of his collar. Everything above it is head.
 const collar: [number, number][] = [[1205, 262], [1220, 252], [1232, 241], [1256, 239], [1268, 229], [1292, 218],
@@ -21,11 +19,12 @@ const neck = [1352, 226];
 
 export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void, still: () => boolean) {
   const play = document.querySelector<HTMLButtonElement>('.play-box')!;
-  const next = document.querySelector<HTMLButtonElement>('.next-track')!;
   const hush = document.querySelector<HTMLButtonElement>('.stop-music')!;
   const audio = new Audio();
   audio.preload = 'none';
-  let track = 0, playing = false, hover = false, forward = false;
+  audio.loop = true;
+  const { bpm, bass } = rhythm;
+  let playing = false, hover = false;
   let clock = 0, groove = 0, thump = 0, last = 0, kicked = false;
   let shell: HTMLImageElement | undefined, cone: HTMLImageElement | undefined;
   let source: Painting | undefined, seated: HTMLCanvasElement, head: HTMLCanvasElement, drift: HTMLCanvasElement;
@@ -40,21 +39,7 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
     }).catch(() => {});
   }
 
-  function start() {
-    const src = `/assets/fri/musikk/${names[track]}.m4a`;
-    if (audio.getAttribute('src') !== src || audio.error) {
-      audio.src = src;
-      clock = 0;
-    }
-    audio.play().catch(() => {});
-  }
-  function skip() {
-    track = (track + 1) % names.length;
-    start();
-  }
   function changed() {
-    // Between two songs. The next one is on its way.
-    if (audio.ended) return;
     // Asked to play is not the same as playing: wait for the sound to arrive.
     const on = !audio.paused && !audio.ended && !audio.error;
     playing = on && audio.readyState > 2;
@@ -62,20 +47,13 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
     request();
   }
   for (const event of ['play', 'playing', 'waiting', 'pause', 'error']) audio.addEventListener(event, changed);
-  audio.addEventListener('ended', skip);
-  play.addEventListener('click', e => {
-    // With a mouse you can hit the forward key itself. A finger can't.
-    const box = play.getBoundingClientRect(), across = (e.clientX - box.left - box.width / 2) / box.width * spot.width / flat[0];
-    const down = (e.clientY - box.top - box.height / 2) / box.height * spot.height / flat[3];
-    if (e.detail && matchMedia('(pointer: fine)').matches && across > 20 && across < 72 && down > 80) {
-      forward = true;
-      setTimeout(() => { forward = false; request(); }, 180);
-      skip();
-    } else if (audio.paused || audio.error) start();
-    else audio.pause();
+  play.addEventListener('click', () => {
+    if (audio.paused || audio.error) {
+      if (!audio.src || audio.error) audio.src = '/assets/fri/musikk/alexmonkeybusiness.mp3';
+      audio.play().catch(changed);
+    } else audio.pause();
   });
   hush.addEventListener('click', () => audio.pause());
-  next.addEventListener('click', skip);
   play.addEventListener('pointerenter', e => { hover = e.pointerType === 'mouse'; request(); });
   play.addEventListener('pointerleave', () => { hover = false; request(); });
   // The film has its own sound.
@@ -145,7 +123,6 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
   function step(now: number) {
     const dt = Math.min(.05, (now - last) / 1000);
     last = now;
-    const { bpm, bass } = beats[names[track]];
     if (playing) {
       clock += dt;
       const off = audio.currentTime - clock;
@@ -171,10 +148,9 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
       c.vy += 520 * dt;
     }
     for (let k = crumbs.length; k--;) if (crumbs[k].y > 982) crumbs.splice(k, 1);
-    return bpm;
   }
 
-  function man(desk: Painting, bpm: number) {
+  function man(desk: Painting) {
     if (!groove || still()) return ctx.drawImage(desk, 0, 0, 1536, 1024);
     // Down on the beat, and a little deeper on every other one.
     const beat = clock * bpm / 60, dip = (.5 + .5 * Math.cos(2 * Math.PI * beat)) ** 1.35;
@@ -191,19 +167,17 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
   /** Play stays down for as long as the tape runs. */
   function keys() {
     const { top, width, face, side } = key, sunk = side - 4;
-    const press = (x: number) => {
+    if (!audio.paused && !audio.error) {
+      const x = key.play;
       ctx.fillStyle = '#0a0d28';
       ctx.fillRect(x - 1.5, top - 1.5, width + 3, face + side + 3);
       ctx.drawImage(shell!, x, top, width, face, x, top + sunk, width, face);
       ctx.fillStyle = 'rgba(10, 13, 40, .07)';
       ctx.fillRect(x, top + sunk, width, face);
-    };
-    if (!audio.paused && !audio.error) press(key.play);
-    else if (hover) {
+    } else if (hover) {
       ctx.fillStyle = 'rgba(255, 246, 222, .22)';
       ctx.fillRect(key.play + 1, top + 1, width - 2, face - 2);
     }
-    if (forward) press(key.forward);
   }
 
   function box() {
@@ -260,27 +234,23 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
     /** The whole desk scene. The canvas must be in desk coordinates. */
     draw(desk: Painting) {
       if (source !== desk) cut(desk);
-      const bpm = step(performance.now());
-      man(desk, bpm);
+      step(performance.now());
+      man(desk);
       box();
     },
     /** Lay the buttons over the painted box. */
     place(visible: boolean, x = 0, y = 0, unit = 0, floor = 0) {
       play.hidden = !visible || !shell || y + (spot.y - 204) * unit > floor - 16;
-      const on = (!audio.paused || audio.ended) && !audio.error;
-      // It keeps its place under the box, and goes when that is out of view.
-      const under = y + (spot.foot - 204) * unit - 8;
-      next.hidden = play.hidden || !on || under > floor - 26;
+      const on = !audio.paused && !audio.error;
       hush.hidden = !play.hidden || !on;
       if (play.hidden) return;
       const at = (px: number, py: number) => `translate(${x + (px - 602) * unit}px,${y + (py - 204) * unit}px)`;
       play.style.transform = `${at(spot.x, spot.y)} translate(-50%, -50%)`;
       play.style.width = Math.max(44, spot.width * unit) + 'px';
       play.style.height = Math.max(44, spot.height * unit) + 'px';
-      next.style.transform = `translate(${x + (spot.x - 602) * unit}px,${Math.min(floor - 46, under)}px) translateX(-50%)`;
     },
     /** How far into the song he is, in beats, while it plays. */
-    get beat() { return playing && !still() ? clock * beats[names[track]].bpm / 60 : null; },
+    get beat() { return playing && !still() ? clock * bpm / 60 : null; },
     /** Whether the scene has to be painted again on its own. */
     get moving() { return (playing && !still()) || groove > 0 || crumbs.length > 0; },
   };

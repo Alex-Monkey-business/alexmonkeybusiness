@@ -3,7 +3,6 @@ interface Props { english: boolean }
 const { english } = Astro.props;
 ---
 <button type="button" hidden class="play-box" aria-pressed="false" aria-label={english ? 'Boom box: play music' : 'Boomblaster: spill musikk'}></button>
-<button type="button" hidden class="next-track">{english ? 'Next track' : 'Neste låt'}</button>
 <button type="button" hidden class="stop-music">{english ? 'Stop the music' : 'Stopp musikken'}</button>
 
 <style>
@@ -22,17 +21,17 @@ const { english } = Astro.props;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
   }
-  /* On a low screen the two meet. Then the box itself wins the tap. */
   .play-box { z-index: 1; border-radius: 10%; }
-  .next-track, .stop-music { height: 44px; padding: 0 .8em; white-space: nowrap; }
-  .next-track { padding-top: 14px; }
   .stop-music {
+    height: 44px;
+    padding: 0 .8em;
+    white-space: nowrap;
     top: calc(10px + env(safe-area-inset-top));
     left: auto;
     right: calc(10px + env(safe-area-inset-right));
     color: #fff4dc;
     text-shadow: 0 0 2px #081939aa, 0 1px 8px #08193999;
   }
-  .next-track:hover, .stop-music:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .stop-music:hover { text-decoration: underline; text-underline-offset: 4px; }
   button:focus-visible { outline: 3px solid #ff631b; outline-offset: 2px; }
 </style>
