@@ -4,6 +4,25 @@ import { cloudlet, sequence } from './powder';
 
 export interface Weather { drift: number; banner: number; pan: number; x: number; y: number; size: number }
 
+/** Snow blown off the summit. Same wind as the coffee: right to left, in slow
+    gusts. `size` is how far it gets, `strength` how much of it there is.
+    `ridge` lets it come loose down along the edge too, not just at the top. */
+export function banner(ctx: CanvasRenderingContext2D, peakX: number, peakY: number, size: number, strength: number, t: number, ridge = 0) {
+  ctx.save();
+  for (let i = 0; i < 26; i++) {
+    const age = ((i / 26 + t * .042) % 1);
+    const born = t - age * 23;
+    const loose = ridge * ((i * .618) % 1) ** 1.5;
+    const gust = Math.sin(born * .7) + .5 * Math.sin(born * 1.9 + 1);
+    const x = peakX + size * (.02 - .8 * loose) - size * .62 * age * (.92 + .08 * Math.sin(t * .3));
+    const y = peakY + size * loose - size * (.05 * age - .012 + .02 * age * gust);
+    const d = size * (.1 + .3 * age);
+    ctx.globalAlpha = strength * .3 * (1 - 3 * loose) * Math.min(1, age * 12) * (1 - age) ** 1.3;
+    ctx.drawImage(cloudlet(i), x - d * .8, y - d * .5, d * 1.6, d);
+  }
+  ctx.restore();
+}
+
 export function createAir(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext('2d');
   const now: Weather = { drift: 0, banner: 0, pan: 0, x: 0, y: 0, size: 0 };
@@ -34,19 +53,7 @@ export function createAir(canvas: HTMLCanvasElement) {
     last = ms - (ms - last) % interval;
     const t = ms / 1000;
     ctx!.clearRect(0, 0, w, h);
-    if (now.banner > 0) {
-      // Same wind as the coffee: right to left, in slow gusts.
-      for (let i = 0; i < 26; i++) {
-        const age = ((i / 26 + t * .042) % 1);
-        const born = t - age * 23;
-        const gust = Math.sin(born * .7) + .5 * Math.sin(born * 1.9 + 1);
-        const x = now.x + now.size * .02 - now.size * .62 * age * (.92 + .08 * Math.sin(t * .3));
-        const y = now.y - now.size * (.05 * age - .012 + .02 * age * gust);
-        const d = now.size * (.1 + .3 * age);
-        ctx!.globalAlpha = now.banner * .3 * Math.min(1, age * 12) * (1 - age) ** 1.3;
-        ctx!.drawImage(cloudlet(i), x - d * .8, y - d * .5, d * 1.6, d);
-      }
-    }
+    if (now.banner > 0) banner(ctx!, now.x, now.y, now.size, now.banner, t);
     if (now.drift > 0) {
       const unit = Math.min(w, h) / 900;
       for (const f of flecks) {

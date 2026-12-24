@@ -1,5 +1,5 @@
 import { coffeeSteam } from './coffeeSteam';
-import { createAir } from './air';
+import { banner, createAir } from './air';
 import { createBoombox } from './boombox';
 import { createBackflip, give, impact, land, move, sink, stance } from './backflip';
 import { createPowder, prepare, sequence } from './powder';
@@ -171,7 +171,7 @@ export async function start() {
 
   function forest(x: number, floor: number, width: number, breeze = 0) {
     const height = width / 3;
-    ctx.drawImage(wind(trees, breeze, width * canvas.width / w), x - width * .52, floor - height * .97, width, height);
+    ctx.drawImage(wind.trees(trees, breeze, width * canvas.width / w), x - width * .52, floor - height * .97, width, height);
   }
 
   function lift(x: number, y: number, size: number, slope: number, margin = 0) {
@@ -201,19 +201,21 @@ export async function start() {
     const x = mix(left + glass * 602 - dx * 14, w / 2, pan);
     const y = mix(top + glass * 204 - dy * 10, h / 2, pan);
     const unit = glass * zoom;
-    landscape(w * (portrait ? .76 : .554) - dx * 2, openingHeight * (portrait ? .356 : .197), 1 + .16 * t);
+    const breeze = reduce.matches ? 0 : breath * (1 - ease(.06, .4, t));
+    const peak = w * (portrait ? .76 : .554) - dx * 2, summit = openingHeight * (portrait ? .356 : .197);
+    landscape(peak, summit, 1 + .16 * t);
+    if (breeze) banner(ctx, peak, summit, Math.min(w * (portrait ? .36 : .54), h * .37) * (1 + .16 * t), .8 * breeze, performance.now() / 1000, .06);
     const span = Math.min(w, h * 1.86);
     lift(w * (portrait ? .87 : .726) + span * t * .38 - dx * 4,
       h * (portrait ? .13 : .04) + t * h * .09, span * (portrait ? .17 : .085) * (1 + t), .72);
     snow(openingHeight * .76, -w * .08, 1.22);
-    forest(w * .51 - dx * 6, openingHeight * (.811 + .1 * t), Math.max(w * 1.22, openingHeight * 1.25) * (1 + .55 * t),
-      reduce.matches ? 0 : breath * (1 - ease(.06, .4, t)));
+    forest(w * .51 - dx * 6, openingHeight * (.811 + .1 * t), Math.max(w * 1.22, openingHeight * 1.25) * (1 + .55 * t), breeze);
 
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(unit, unit);
     ctx.translate(-602, -204);
-    box.draw(desk);
+    box.draw(desk, slow > 20);
     if (!reduce.matches && t < .48) typing(box.beat, slow > 20);
     // The buried tails sit 82% of the way down the cutout. Keep the poles
     // clear of the lettering on desktop and inside the frame on mobile.
@@ -221,7 +223,7 @@ export async function start() {
     const skiWidth = skiHeight * (portrait ? .322 : .383);
     ctx.translate(portrait ? 86 : 14, 932);
     ctx.rotate(portrait ? .015 : .074);
-    ctx.drawImage(skis, -skiWidth / 2, -skiHeight * .82, skiWidth, skiHeight);
+    ctx.drawImage(wind.skis(skis, breeze, 724), -skiWidth / 2, -skiHeight * .82, skiWidth, skiHeight);
     ctx.restore();
     return { x, y, unit };
   }
@@ -608,7 +610,7 @@ export async function start() {
     const blend = reduce.matches || touch.matches ? 1 : 1 - Math.exp(-Math.min(50, now - last) / 80);
     const elapsed = now - last, before = position;
     if (slow > 20) breath = Math.max(0, breath - Math.min(100, elapsed) / 1500);
-    else if (idle && loaded) slow = elapsed > 60 ? slow + 1 : Math.max(0, slow - 1);
+    else if (loaded && (idle || (box.beat !== null && position === goal))) slow = elapsed > 60 ? slow + 1 : Math.max(0, slow - 1);
     last = now;
     position = mix(position, goal, blend);
     dx = mix(dx, mouseX, blend);

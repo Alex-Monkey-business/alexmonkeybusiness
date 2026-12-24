@@ -1,8 +1,9 @@
 import rhythm from '../data/beat.json';
+import { createWarp, type Painting } from './warp';
 
 // The boom box in the snow, and the man who can't sit still when it plays.
 // Everything is drawn in the desk's 1536 × 1024 coordinate space.
-type Painting = HTMLCanvasElement | HTMLImageElement;
+type Spring = { at: number; v: number };
 
 // The box is painted flat, 840 × 600, then set down at a slight angle.
 const flat = [.4, .014, 0, .4, 625, 757] as const;
@@ -17,6 +18,36 @@ const collar: [number, number][] = [[1205, 262], [1220, 252], [1232, 241], [1256
   [1316, 214], [1340, 209], [1360, 206], [1424, 199], [1440, 205], [1468, 218]];
 const neck = [1352, 226];
 
+// Room around the painting for a bobble that swings out of it.
+const edge = 24;
+// The chair tips on its post, and he goes with it. The hand on the keyboard
+// and the boots in the snow stay put, and arm and legs give in between.
+const lean = `
+uniform float nod, rock, sink, pom;
+const vec2 size = vec2(1536, 1024), post = vec2(1115, 812), neck = vec2(${neck.join(', ')});
+vec2 turn(vec2 p, vec2 about, float angle) {
+  p -= about;
+  return about + vec2(p.x * cos(angle) - p.y * sin(angle), p.x * sin(angle) + p.y * cos(angle));
+}
+vec2 shift(vec2 p) {
+  float low = smoothstep(500., 620., p.y);
+  float held = smoothstep(mix(920., 640., low), mix(mix(1060., 1130., smoothstep(330., 430., p.y)), 900., low), p.x)
+    * (1. - smoothstep(806., 836., p.y));
+  return held * (turn(p, post, -rock) - p + vec2(0, sink * smoothstep(760., 460., p.y)));
+}
+vec4 look(sampler2D painting, vec2 p) {
+  vec2 inside = step(vec2(0), p) * step(p, size);
+  return texture(painting, p / size) * inside.x * inside.y;
+}
+void main() {
+  vec2 p = uv * (size + ${2 * edge}.) - ${edge}.;
+  vec4 body = look(one, p - shift(p));
+  vec2 q = turn(p - shift(neck) - vec2(-26, 11) * nod, neck, rock + nod);
+  // The bobble is only tied on, and comes a little late.
+  q = mix(q, turn(q, vec2(1396, 96), pom), smoothstep(66., 40., distance(q, vec2(1425, 47))));
+  color = body + look(two, q) * (1. - body.a);
+}`;
+
 export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void, still: () => boolean) {
   const play = document.querySelector<HTMLButtonElement>('.play-box')!;
   const hush = document.querySelector<HTMLButtonElement>('.stop-music')!;
@@ -25,7 +56,9 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
   audio.loop = true;
   const { bpm, bass } = rhythm;
   let playing = false, hover = false;
-  let clock = 0, groove = 0, thump = 0, last = 0, kicked = false;
+  let clock = 0, groove = 0, thump = 0, energy = 0, last = 0, kicked = false;
+  const nod: Spring = { at: 0, v: 0 }, rock: Spring = { at: 0, v: 0 }, pom: Spring = { at: 0, v: 0 };
+  const body = createWarp(lean);
   let shell: HTMLImageElement | undefined, cone: HTMLImageElement | undefined;
   let source: Painting | undefined, seated: HTMLCanvasElement, head: HTMLCanvasElement, drift: HTMLCanvasElement;
   const crumbs: { x: number; y: number; vx: number; vy: number; r: number }[] = [];
@@ -134,6 +167,9 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
     const at = clock * 30, i = Math.floor(at);
     const level = (n: number) => parseInt(bass[n] ?? '0', 36) / 35;
     thump = playing ? level(i) + (level(i + 1) - level(i)) * (at - i) : thump * Math.exp(-dt * 12);
+    // How much is going on in the song, over the last bar or so.
+    energy += (Math.min(1, playing ? level(i) * 2.2 : 0) - energy) * (1 - Math.exp(-dt * .9));
+    if (nods || groove) dance(dt);
     if (thump > .8 && !kicked && nods) {
       for (let k = 0; k < 9; k++) {
         const side = Math.random() < .5 ? -1 : 1;
@@ -150,14 +186,38 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
     for (let k = crumbs.length; k--;) if (crumbs[k].y > 982) crumbs.splice(k, 1);
   }
 
-  function man(desk: Painting) {
-    if (!groove || still()) return ctx.drawImage(desk, 0, 0, 1536, 1024);
-    // Down on the beat, and a little deeper on every other one.
-    const beat = clock * bpm / 60, dip = (.5 + .5 * Math.cos(2 * Math.PI * beat)) ** 1.35;
-    const nod = groove * dip * (.86 + .14 * Math.cos(Math.PI * beat));
+  /** He leans back in the chair and the music moves him: the body rocks over
+      two beats, the head drops on the beat and floats up again, and heavier
+      on every other one. Everything hangs on springs, so nothing ever snaps. */
+  function dance(dt: number) {
+    const beat = clock * bpm / 60 + .16, near = Math.floor(beat + .4), into = beat - Math.floor(beat);
+    const fall = into < .6 ? .5 + .5 * Math.cos(Math.PI * into / .6) : .5 - .5 * Math.cos(Math.PI * (into - .6) / .4);
+    // In the quiet parts he only sways along on every other beat.
+    const depth = near % 2 ? .1 + .4 * energy : near % 4 ? .85 : 1;
+    const feel = groove * (.35 + .65 * energy) * (.88 + .12 * Math.sin(beat * .23));
+    for (let left = dt; left > 0; left -= .008) {
+      const step = Math.min(.008, left);
+      const spring = (part: Spring, to: number, stiff: number, damp: number) => {
+        part.v += ((to - part.at) * stiff * stiff - part.v * 2 * damp * stiff) * step;
+        part.at += part.v * step;
+      };
+      spring(nod, feel * fall * depth, 15, .8);
+      spring(rock, feel * (Math.cos(Math.PI * (beat - .12)) + .35 * Math.sin(Math.PI * beat / 8)), 9, .9);
+      spring(pom, nod.at, 19, .22);
+    }
+  }
+
+  function man(desk: Painting, tired: boolean) {
+    if (!groove || still()) {
+      nod.at = nod.v = rock.at = rock.v = pom.at = pom.v = 0;
+      return ctx.drawImage(desk, 0, 0, 1536, 1024);
+    }
+    const bent = tired ? undefined : body([seated, head], 1536 + 2 * edge, 1024 + 2 * edge,
+      { nod: .095 * nod.at, rock: .0075 * rock.at, sink: 2.2 * nod.at, pom: .16 * (pom.at - nod.at) });
+    if (bent) return ctx.drawImage(bent, -edge, -edge);
     ctx.save();
-    ctx.translate(neck[0], neck[1] + 2.5 * nod);
-    ctx.rotate(-.085 * nod);
+    ctx.translate(neck[0], neck[1] + 2.5 * nod.at);
+    ctx.rotate(-.095 * nod.at);
     ctx.translate(-neck[0], -neck[1]);
     ctx.drawImage(head, 0, 0);
     ctx.restore();
@@ -189,7 +249,7 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
     ctx.ellipse(786, 972, 176, 13, .02, 0, Math.PI * 2);
     ctx.fill();
     ctx.translate(800, 975);
-    ctx.rotate(.007 * push * (Math.floor(clock * 30 / 9) % 2 ? 1 : -1));
+    ctx.rotate(.007 * push * (Math.round(clock * bpm / 60) % 2 ? 1 : -1));
     ctx.scale(1 + .008 * push, 1 + .028 * push);
     ctx.translate(-800, -975);
     ctx.transform(...flat);
@@ -232,10 +292,10 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
 
   return {
     /** The whole desk scene. The canvas must be in desk coordinates. */
-    draw(desk: Painting) {
+    draw(desk: Painting, tired: boolean) {
       if (source !== desk) cut(desk);
       step(performance.now());
-      man(desk);
+      man(desk, tired);
       box();
     },
     /** Lay the buttons over the painted box. */
