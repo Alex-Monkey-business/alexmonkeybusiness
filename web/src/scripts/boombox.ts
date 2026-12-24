@@ -261,6 +261,8 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
       play.style.height = Math.max(44, spot.height * unit) + 'px';
       next.style.transform = `translate(${x + (spot.x - 602) * unit}px,${Math.min(floor - 46, under)}px) translateX(-50%)`;
     },
+    /** How far into the song he is, in beats, while it plays. */
+    get beat() { return playing && !still() ? clock * beats[names[track]].bpm / 60 : null; },
     /** Whether the scene has to be painted again on its own. */
     get moving() { return (playing && !still()) || groove > 0 || crumbs.length > 0; },
   };

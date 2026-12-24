@@ -4,6 +4,8 @@ import { createBoombox } from './boombox';
 import { createBackflip, give, impact, land, move, sink, stance } from './backflip';
 import { createPowder, prepare, sequence } from './powder';
 import { createRider } from './rider';
+import { createTyping } from './typing';
+import { createWind } from './wind';
 
 // A scroll-controlled camera in two spaces. The second view first occupies
 // just the glass of the CRT, then fills the viewport as we approach it.
@@ -69,7 +71,9 @@ export async function start() {
   let peakX = 0, peakY = 0, panned = 0;
   let w = 0, h = 0, length = 0, portrait = false, openingHeight = 0;
   let position = 0, mouseX = 0, mouseY = 0, dx = 0, dy = 0;
-  let frame = 0, last = 0;
+  let frame = 0, last = 0, idle = false;
+  // The wind dies down for good on a computer that can't keep up with it.
+  let breath = 1, slow = 0, loaded = false;
   // The chair hangs from the cable: scrolling pushes it, then it swings out.
   let sway = 0, swing = 0, chairShown = false;
 
@@ -165,9 +169,9 @@ export async function start() {
     ctx.restore();
   }
 
-  function forest(x: number, floor: number, width: number) {
+  function forest(x: number, floor: number, width: number, breeze = 0) {
     const height = width / 3;
-    ctx.drawImage(trees, x - width * .52, floor - height * .97, width, height);
+    ctx.drawImage(wind(trees, breeze, width * canvas.width / w), x - width * .52, floor - height * .97, width, height);
   }
 
   function lift(x: number, y: number, size: number, slope: number, margin = 0) {
@@ -202,13 +206,15 @@ export async function start() {
     lift(w * (portrait ? .87 : .726) + span * t * .38 - dx * 4,
       h * (portrait ? .13 : .04) + t * h * .09, span * (portrait ? .17 : .085) * (1 + t), .72);
     snow(openingHeight * .76, -w * .08, 1.22);
-    forest(w * .51 - dx * 6, openingHeight * (.811 + .1 * t), Math.max(w * 1.22, openingHeight * 1.25) * (1 + .55 * t));
+    forest(w * .51 - dx * 6, openingHeight * (.811 + .1 * t), Math.max(w * 1.22, openingHeight * 1.25) * (1 + .55 * t),
+      reduce.matches ? 0 : breath * (1 - ease(.06, .4, t)));
 
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(unit, unit);
     ctx.translate(-602, -204);
     box.draw(desk);
+    if (!reduce.matches && t < .48) typing(box.beat, slow > 20);
     // The buried tails sit 82% of the way down the cutout. Keep the poles
     // clear of the lettering on desktop and inside the frame on mobile.
     const skiHeight = portrait ? Math.min(1190, h * .449 / glass) : 1140;
@@ -221,6 +227,7 @@ export async function start() {
   }
 
   const box = createBoombox(ctx, request, () => reduce.matches);
+  const typing = createTyping(ctx), wind = createWind();
   let atDesk = false;
   const first = createRider(ctx, () => skier);
   let second: ReturnType<typeof createBackflip> | undefined;
@@ -590,11 +597,18 @@ export async function start() {
 
   function tick(now: number) {
     frame = 0;
+    // Wind and fingers alone are fine with half the frames.
+    if (idle && now - last < 30) {
+      frame = requestAnimationFrame(tick);
+      return;
+    }
     const goal = clamp(scrollY / length);
     // A touch scroll already includes the browser's momentum. Filtering it
     // again causes the scene to drift after stopping or reversing a swipe.
     const blend = reduce.matches || touch.matches ? 1 : 1 - Math.exp(-Math.min(50, now - last) / 80);
     const elapsed = now - last, before = position;
+    if (slow > 20) breath = Math.max(0, breath - Math.min(100, elapsed) / 1500);
+    else if (idle && loaded) slow = elapsed > 60 ? slow + 1 : Math.max(0, slow - 1);
     last = now;
     position = mix(position, goal, blend);
     dx = mix(dx, mouseX, blend);
@@ -611,9 +625,15 @@ export async function start() {
       Math.abs(mouseX - dx) + Math.abs(mouseY - dy) > .005;
     if (Math.abs(goal - position) <= .0001) position = goal;
     paint(position);
-    if (moving || (atDesk && !film.open && box.moving)) request();
+    const seated = atDesk && !film.open;
+    if (moving || (seated && box.moving)) request();
+    else if (seated && breath && !reduce.matches) {
+      request();
+      idle = true;
+    }
   }
   function request() {
+    idle = false;
     if (!frame) frame = requestAnimationFrame(tick);
   }
   function resize() {
@@ -674,5 +694,6 @@ export async function start() {
   [, desk, trees, chair, , skis] = full;
   // He is cut from both paintings, so cut him again from the sharp ones.
   second = undefined;
+  loaded = true;
   request();
 }
