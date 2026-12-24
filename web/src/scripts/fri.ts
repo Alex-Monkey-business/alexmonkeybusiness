@@ -2,6 +2,7 @@ import { coffeeSteam } from './coffeeSteam';
 import { banner, createAir } from './air';
 import { createBoombox } from './boombox';
 import { createBackflip, give, impact, land, move, sink, stance } from './backflip';
+import { createDrop } from './drop';
 import { createPowder, prepare, sequence } from './powder';
 import { createRider } from './rider';
 import { createTyping } from './typing';
@@ -73,7 +74,7 @@ export async function start() {
   let position = 0, mouseX = 0, mouseY = 0, dx = 0, dy = 0;
   let frame = 0, last = 0, idle = false;
   // The wind dies down for good on a computer that can't keep up with it.
-  let breath = 1, slow = 0, loaded = false;
+  let breath = 1, calm = 1, slow = 0, loaded = false;
   // The chair hangs from the cable: scrolling pushes it, then it swings out.
   let sway = 0, swing = 0, chairShown = false;
 
@@ -112,6 +113,11 @@ export async function start() {
     const top = peakY - height * .166;
     ctx.drawImage(mountain, 4, 4, 500, 500, 0, 0, w, h);
     ctx.drawImage(backdrop, left, top, width, height);
+    ctx.save();
+    ctx.translate(left, top);
+    ctx.scale(width / backdrop.width, height / backdrop.height);
+    if (breath && !reduce.matches) drop.slide(breath);
+    ctx.restore();
   }
 
   function summit(peakX: number, peakY: number, zoom: number, over = 0) {
@@ -169,9 +175,11 @@ export async function start() {
     ctx.restore();
   }
 
-  function forest(x: number, floor: number, width: number, breeze = 0) {
+  function forest(x: number, floor: number, width: number, breeze = 0, gust = breeze) {
     const height = width / 3;
-    ctx.drawImage(wind.trees(trees, breeze, width * canvas.width / w), x - width * .52, floor - height * .97, width, height);
+    const left = x - width * .52, top = floor - height * .97;
+    ctx.drawImage(wind.trees(trees, gust, breeze * drop.shake, width * canvas.width / w), left, top, width, height);
+    if (breeze) drop.trees(left, top, width, breeze);
   }
 
   function lift(x: number, y: number, size: number, slope: number, margin = 0) {
@@ -201,15 +209,17 @@ export async function start() {
     const x = mix(left + glass * 602 - dx * 14, w / 2, pan);
     const y = mix(top + glass * 204 - dy * 10, h / 2, pan);
     const unit = glass * zoom;
+    calm += (box.calm - calm) * .06;
     const breeze = reduce.matches ? 0 : breath * (1 - ease(.06, .4, t));
+    const gust = breeze * (.15 + .85 * calm);
     const peak = w * (portrait ? .76 : .554) - dx * 2, summit = openingHeight * (portrait ? .356 : .197);
     landscape(peak, summit, 1 + .16 * t);
-    if (breeze) banner(ctx, peak, summit, Math.min(w * (portrait ? .36 : .54), h * .37) * (1 + .16 * t), .8 * breeze, performance.now() / 1000, .06);
+    if (breeze) banner(ctx, peak, summit, Math.min(w * (portrait ? .36 : .54), h * .37) * (1 + .16 * t), .8 * gust + .5 * drop.shake * breeze, performance.now() / 1000, .06);
     const span = Math.min(w, h * 1.86);
     lift(w * (portrait ? .87 : .726) + span * t * .38 - dx * 4,
       h * (portrait ? .13 : .04) + t * h * .09, span * (portrait ? .17 : .085) * (1 + t), .72);
     snow(openingHeight * .76, -w * .08, 1.22);
-    forest(w * .51 - dx * 6, openingHeight * (.811 + .1 * t), Math.max(w * 1.22, openingHeight * 1.25) * (1 + .55 * t), breeze);
+    forest(w * .51 - dx * 6, openingHeight * (.811 + .1 * t), Math.max(w * 1.22, openingHeight * 1.25) * (1 + .55 * t), breeze, gust);
 
     ctx.save();
     ctx.translate(x, y);
@@ -223,12 +233,17 @@ export async function start() {
     const skiWidth = skiHeight * (portrait ? .322 : .383);
     ctx.translate(portrait ? 86 : 14, 932);
     ctx.rotate(portrait ? .015 : .074);
-    ctx.drawImage(wind.skis(skis, breeze, 724), -skiWidth / 2, -skiHeight * .82, skiWidth, skiHeight);
+    ctx.drawImage(wind.skis(skis, gust, breeze * drop.shake, 724), -skiWidth / 2, -skiHeight * .82, skiWidth, skiHeight);
     ctx.restore();
     return { x, y, unit };
   }
 
-  const box = createBoombox(ctx, request, () => reduce.matches);
+  const drop = createDrop(ctx);
+  const box = createBoombox(ctx, request, () => reduce.matches, force => {
+    if (!breath || !atDesk) return;
+    drop.hit(force);
+    swing += .3 * force;
+  });
   const typing = createTyping(ctx), wind = createWind();
   let atDesk = false;
   const first = createRider(ctx, () => skier);

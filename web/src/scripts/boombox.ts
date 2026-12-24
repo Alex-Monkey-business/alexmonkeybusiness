@@ -18,6 +18,16 @@ const collar: [number, number][] = [[1205, 262], [1220, 252], [1232, 241], [1256
   [1316, 214], [1340, 209], [1360, 206], [1424, 199], [1440, 205], [1468, 218]];
 const neck = [1352, 226];
 
+// Where the bass comes in after a silence, in seconds. It opens the song too,
+// but then there is nothing yet to miss.
+const drops: { at: number; force: number }[] = [];
+let heard = -1e6;
+for (let i = 0; i < rhythm.bass.length; i++) {
+  if (parseInt(rhythm.bass[i], 36) < 18) continue;
+  if (i - heard > 240) drops.push({ at: i / 30, force: drops.length ? 1 : .45 });
+  heard = i;
+}
+
 // Room around the painting for a bobble that swings out of it.
 const edge = 24;
 // The chair tips on its post, and he goes with it. The hand on the keyboard
@@ -48,7 +58,7 @@ void main() {
   color = body + look(two, q) * (1. - body.a);
 }`;
 
-export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void, still: () => boolean) {
+export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void, still: () => boolean, dropped: (force: number) => void) {
   const play = document.querySelector<HTMLButtonElement>('.play-box')!;
   const hush = document.querySelector<HTMLButtonElement>('.stop-music')!;
   const audio = new Audio();
@@ -156,12 +166,18 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
   function step(now: number) {
     const dt = Math.min(.05, (now - last) / 1000);
     last = now;
+    const before = clock;
     if (playing) {
       clock += dt;
       const off = audio.currentTime - clock;
       clock += Math.abs(off) > .12 ? off : off * .08;
     }
     const nods = playing && !still();
+    const drop = nods && clock - before < 1 && drops.find(({ at }) => before < at && clock >= at);
+    if (drop) {
+      energy = 1;
+      dropped(drop.force);
+    }
     groove += ((nods ? 1 : 0) - groove) * (1 - Math.exp(-dt * 5));
     if (!nods && groove < .004) groove = 0;
     const at = clock * 30, i = Math.floor(at);
@@ -308,6 +324,12 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
       play.style.transform = `${at(spot.x, spot.y)} translate(-50%, -50%)`;
       play.style.width = Math.max(44, spot.width * unit) + 'px';
       play.style.height = Math.max(44, spot.height * unit) + 'px';
+    },
+    /** The held breath before a big one: 1, and down to 0 as it closes in. */
+    get calm() {
+      if (!playing) return 1;
+      const wait = drops.reduce((min, { at, force }) => force < 1 || at < clock ? min : Math.min(min, at - clock), 9);
+      return Math.min(1, Math.max(0, wait - .5) / 3);
     },
     /** How far into the song he is, in beats, while it plays. */
     get beat() { return playing && !still() ? clock * bpm / 60 : null; },
