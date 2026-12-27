@@ -259,26 +259,6 @@ export function createLight() {
     ctx.restore();
   }
 
-  /** A rope of climbers on the ridge, on their way up before dawn. In the
-      poster's coordinates. */
-  function climbers(ctx: CanvasRenderingContext2D) {
-    if (hour !== 'night') return;
-    ctx.save();
-    for (const [x, y] of [[890, 239], [893, 260], [890, 278], [883, 298], [879, 323]]) {
-      const lamp = ctx.createRadialGradient(x, y, 0, x, y, 11);
-      lamp.addColorStop(0, 'rgba(255, 122, 20, .7)');
-      lamp.addColorStop(.35, 'rgba(255, 122, 20, .3)');
-      lamp.addColorStop(1, 'rgba(255, 122, 20, 0)');
-      ctx.fillStyle = lamp;
-      ctx.fillRect(x - 11, y - 11, 22, 22);
-      ctx.fillStyle = '#ffe2a0';
-      ctx.beginPath();
-      ctx.arc(x, y, 1.5, 0, 7);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
   /** The air around the monitor, in desk coordinates. */
   function screen(ctx: CanvasRenderingContext2D, strength: number) {
     if (hour !== 'night' || strength <= 0) return;
@@ -299,7 +279,7 @@ export function createLight() {
   }
 
   return {
-    able, set, on, glass, sky, heavens, climbers, screen, snow,
+    able, set, on, glass, sky, heavens, screen, snow,
     get hour() { return hour; },
     get cable() { return mood?.cable ?? '#142246'; },
     get dusk() { return mood?.dusk; },

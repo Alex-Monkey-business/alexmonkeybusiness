@@ -131,7 +131,6 @@ export async function start() {
     ctx.save();
     ctx.translate(left, top);
     ctx.scale(width / backdrop.width, height / backdrop.height);
-    light.climbers(ctx);
     if (breath && !reduce.matches) drop.slide(breath);
     ctx.restore();
   }
@@ -170,7 +169,6 @@ export async function start() {
     }
     ctx.clip(ridge);
     ctx.drawImage(mountain, 0, 0);
-    light.climbers(ctx);
     ctx.restore();
   }
 
