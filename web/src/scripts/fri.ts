@@ -1,3 +1,4 @@
+import { createAfterski } from './afterski';
 import { coffeeSteam } from './coffeeSteam';
 import { banner, createAir } from './air';
 import { createBoombox } from './boombox';
@@ -265,7 +266,8 @@ export async function start() {
     swing += .3 * force;
   });
   const typing = createTyping(ctx), wind = createWind();
-  let atDesk = false;
+  const afterski = createAfterski(ctx);
+  let atDesk = false, atHut = false;
   let first: ReturnType<typeof createRider>;
   let second: ReturnType<typeof createBackflip> | undefined;
   const powder = createPowder(ctx);
@@ -291,6 +293,7 @@ export async function start() {
     prepareBackdrop();
     typing.relight(sheet => light.on(sheet, 'fingers'));
     box.relight(part => light.on(part, 'box'), light.snow('#fff8ec'), light.hour === 'night' ? '#a99a9c' : '#f7e2bf');
+    afterski.relight(part => light.on(part, 'box'), light.hour !== 'day');
     // Both riders are cut from the paintings, so they have to be cut again.
     first = createRider(ctx, skier, lining => light.on(lining, 'figure'));
     second = undefined;
@@ -589,6 +592,52 @@ export async function start() {
     powder.veil(curtain, w, h, settled);
   }
 
+  /** On from where the page used to end: over the rise with his tracks in it,
+      down between the trees and up to the hut. */
+  function descend(v: number) {
+    const span = Math.min(w, h * 1.85), over = ease(0, .42, v), near = ease(.08, .94, v);
+    panned = 0;
+    peakX = w / 2 + w * mix(.075, portrait ? .1 : .04, near) - dx * 3;
+    peakY = h * mix(.21, portrait ? .2 : .13, near);
+    summit(peakX, peakY, mix(1.64, 1.8, near));
+    const horizon = mix(.84, .655, ease(0, .5, v));
+    snow(h * horizon, -span * .1, 1.7 + near * .4);
+    // The hut stands in the gap between the trees, a long way off at first.
+    const depth = mix(5.2, 1, near), size = 1 / depth;
+    const line = (scale: number) => h * (horizon + (portrait ? .155 : .2) * scale);
+    const wood = Math.max(w * 1.3, h * 1.5);
+    // The wood runs on past the edges of the painting, turned round.
+    const woods = (x: number, floor: number, width: number) => {
+      for (const side of [-1, 1]) {
+        const edge = x + width * (side < 0 ? -.518 : .478);
+        if (side < 0 ? edge < 0 : edge > w) continue;
+        ctx.save();
+        ctx.translate(2 * edge, 0);
+        ctx.scale(-1, 1);
+        forest(x, floor, width);
+        ctx.restore();
+      }
+      forest(x, floor, width);
+    };
+    woods(w * .5 - dx * 4, line(size * .5), wood * (.42 + .75 * size));
+    const unit = (portrait ? w * 1.32 : Math.min(w * .5, h * .85)) / 1400;
+    afterski.draw(w * .5 - dx * 8, line(size), unit * size, box.beat, skis, light.snow('#8c9be0'));
+    for (let row = 3; row >= 0; row--) {
+      const z = 1.1 + row * .95 - near * 4.4;
+      if (z < .1 || z > depth) continue;
+      woods(w * (.5 + .03 * Math.sin(row * 2.4)) - dx * 10, line(1 / z) + h * .3 * Math.max(0, 1 / z - 1) ** 1.5, wood * 1.35 / z);
+    }
+    if (over < 1) {
+      ctx.save();
+      ctx.translate(w / 2, h * (.6 + .85 * over));
+      ctx.scale(1 + 1.1 * over, 1 + 1.1 * over);
+      ctx.translate(-w / 2, -h * .6);
+      snow(h * .613, span * (portrait ? 0 : .21), 1.55);
+      ride(1);
+      ctx.restore();
+    }
+  }
+
   function show(el: HTMLElement, opacity: number) {
     el.style.opacity = String(opacity);
     el.style.visibility = opacity > 0 ? 'visible' : 'hidden';
@@ -602,7 +651,9 @@ export async function start() {
       ? clamp((scrolled / pace - .29) / .71)
       : mix(secondJump, 1, clamp((scrolled - takeOff) / (touchDown - takeOff)));
     const settled = still ? (p < .69 ? 0 : 1)
-      : clamp((scrolled - touchDown) / (length / openingHeight - touchDown));
+      : clamp((scrolled - touchDown) / runOut);
+    const trip = still ? (p < .69 ? 0 : 1) : clamp((scrolled - touchDown - runOut) / (length / openingHeight - touchDown - runOut));
+    atHut = trip > .25;
     chairShown = false;
     atDesk = intro < .48;
     steam(!still && intro < .25 && !film.open);
@@ -664,6 +715,8 @@ export async function start() {
         }
         ctx.restore();
       }
+    } else if (trip) {
+      descend(trip);
     } else {
       piste(run, 1, settled);
     }
@@ -678,7 +731,7 @@ export async function start() {
     else title.style.transform = '';
     show(cue, 1 - ease(0, .1, intro));
     // Keep the links in the tab order and the accessibility tree throughout.
-    const arrived = ease(.7, .97, settled);
+    const arrived = ease(.84, .98, trip);
     footer.style.opacity = String(arrived);
     footer.style.pointerEvents = arrived > .5 ? 'auto' : 'none';
     const outside = still || film.open ? 0 : ease(.96, 1, intro);
@@ -722,7 +775,7 @@ export async function start() {
     if (fading) fading = Math.max(0, fading - Math.min(50, elapsed) / (position === before ? 1500 : 250));
     paint(position);
     const seated = atDesk && !film.open;
-    if (moving || fading || (seated && box.moving)) request();
+    if (moving || fading || ((seated || atHut) && box.moving)) request();
     else if (seated && breath && !reduce.matches) {
       request();
       idle = true;
