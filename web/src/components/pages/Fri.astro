@@ -21,7 +21,7 @@ const description = english
   ? 'A mountain, an old computer and a powder alert. Scroll in.'
   : 'Et fjell, en gammel datamaskin og et pudder-varsel. Scroll inn.';
 const canonical = new URL(path(lang, '/'), Astro.site).href;
-const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
+const card = new URL('/brand/social-card-fri.jpg?v=2', Astro.site).href;
 ---
 <!doctype html>
 <html lang={HTML_LANG[lang]}>
@@ -38,9 +38,9 @@ const card = new URL('/brand/social-card-fri.jpg', Astro.site).href;
     <meta property="og:url" content={canonical} />
     <meta property="og:locale" content={english ? 'en_US' : 'nb_NO'} />
     <meta property="og:image" content={card} />
-    <meta property="og:image:width" content="1672" />
-    <meta property="og:image:height" content="941" />
-    <meta property="og:image:alt" content={english ? 'Ski tracks below the Matterhorn' : 'Skispor under Matterhorn'} />
+    <meta property="og:image:width" content="1600" />
+    <meta property="og:image:height" content="840" />
+    <meta property="og:image:alt" content={english ? 'Alex Monkey Business: coffee and an old computer in the snow below the Matterhorn' : 'Alex Monkey Business: kaffe og en gammel PC i snøen under Matterhorn'} />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content={card} />
     <meta name="theme-color" content="#f6e4cc" media="(orientation: portrait)" />
