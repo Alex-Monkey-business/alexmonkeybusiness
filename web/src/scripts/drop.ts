@@ -13,7 +13,7 @@ const running = 3.6;
 
 /** The shaded side of a cloud, to set it off from snow in the sun. */
 const shades: HTMLCanvasElement[] = [];
-function shade(i: number) {
+export function shade(i: number) {
   i %= 4;
   if (shades[i]) return shades[i];
   const art = cloudlet(i), canvas = document.createElement('canvas');

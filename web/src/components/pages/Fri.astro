@@ -2,18 +2,13 @@
 import '@fontsource-variable/archivo/standard.css';
 import '@fontsource-variable/archivo/standard-italic.css';
 import titleFont from '@fontsource-variable/archivo/files/archivo-latin-standard-italic.woff2?url';
-import { contact } from '../../data/contact';
-import AlpineIcon from '../AlpineIcon.astro';
 import BoomBox from '../BoomBox.astro';
+import DjButton from '../DjButton.astro';
 import LightSwitch from '../LightSwitch.astro';
 import DeskDetails from '../DeskDetails.astro';
 import SkiFilm from '../SkiFilm.astro';
 import { HTML_LANG, LANGS, langFromUrl, path } from '../../i18n';
 
-const phone = contact.find(c => c.key === 'phone')!;
-const email = contact.find(c => c.key === 'email')!;
-const linkedin = contact.find(c => c.key === 'linkedin')!;
-const x = contact.find(c => c.key === 'x')!;
 const lang = langFromUrl(Astro.url);
 const english = lang === 'en';
 const title = 'Alex Monkey Business';
@@ -79,15 +74,11 @@ const card = new URL('/brand/social-card-fri.jpg?v=2', Astro.site).href;
           </svg>
           {english ? 'Scroll in' : 'Scroll inn'}
         </a>
+        <DjButton english={english} />
         <footer>
-          <a href={phone.href}><AlpineIcon name="phone" />{phone.value}</a>
-          <a href={email.href}><AlpineIcon name="email" />{email.value}</a>
-          <a class="x" href={x.href} target="_blank" rel="noopener noreferrer me" aria-label={`X · ${x.value}`}>
-            <AlpineIcon name="x" /><span>{x.value}</span>
-          </a>
-          <a class="linkedin" href={linkedin.href} target="_blank" rel="noopener noreferrer me" aria-label="LinkedIn">
-            <AlpineIcon name="linkedin" /><span>{linkedin.value}</span>
-          </a>
+          <h2>{english
+            ? 'Après-ski: a DJ plays in a log cabin in the snow, and two people dance outside it below the Matterhorn.'
+            : 'Afterski: en DJ spiller i en tømmerhytte i snøen, og to danser utenfor den under Matterhorn.'}</h2>
           <a class="back" href="#start">
             <svg aria-hidden="true" width="14" height="16" viewBox="0 0 14 16" fill="none">
               <path d="M7 15V2M1 8l6-6 6 6" stroke="currentColor" stroke-width="2"/>
@@ -97,7 +88,6 @@ const card = new URL('/brand/social-card-fri.jpg?v=2', Astro.site).href;
         </footer>
       </div>
       <div id="inn"></div>
-      <div id="kontakt"></div>
     </main>
     <script>
       import { startSporing } from '../../lib/sporing.js';
@@ -135,8 +125,7 @@ const card = new URL('/brand/social-card-fri.jpg?v=2', Astro.site).href;
   /* Only the controls follow the browser bars. The scroll distance and
      the backing surface stay constant while the visible height changes. */
   main:is(.loading, .ready) { height: calc(1231svh + 100dvh); }
-  #inn, #kontakt { position: absolute; top: 201svh; }
-  #kontakt { top: auto; bottom: 0; }
+  #inn { position: absolute; top: 201svh; }
   .stage, .controls {
     position: fixed;
     inset: 0;
@@ -189,22 +178,23 @@ const card = new URL('/brand/social-card-fri.jpg?v=2', Astro.site).href;
     bottom: max(2.5%, env(safe-area-inset-bottom));
     display: flex;
     align-items: center;
-    gap: 1.8em;
     color: var(--ink);
     font-size: clamp(16px, 1.3vw, 22px);
     font-weight: 550;
     text-shadow: 0 1px 4px var(--halo), 0 0 2px var(--halo);
     white-space: nowrap;
   }
-  .x { margin-left: auto; }
-  footer a { gap: .4em; }
-  footer a :global(svg) {
-    width: 1.75em;
-    height: 1.75em;
-    transition: transform .2s ease;
+  /* Only for those who listen to the page: the scene itself is a painting. */
+  h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
-  footer a:is(:hover, :focus-visible) :global(svg) { transform: translateY(-3px) rotate(-5deg); }
   .back {
+    margin-left: auto;
     gap: .34em;
     font-weight: 730;
     font-style: italic;
@@ -222,30 +212,10 @@ const card = new URL('/brand/social-card-fri.jpg?v=2', Astro.site).href;
     h1 { top: max(16svh, 81px); font-size: min(17vw, 10svh); }
     .cue { bottom: 2%; }
   }
-  @media (max-width: 800px), (max-width: 870px) and (min-height: 501px) {
-    footer {
-      display: grid;
-      grid-template-columns: 1fr auto auto;
-      gap: 0 .5em;
-      font-size: clamp(12.5px, 3.9vw, 19px);
-    }
-    /* The flags carry their own names here; the words are in the labels. */
-    :is(.x, .linkedin) span { display: none; }
-    :is(.x, .linkedin) { margin: 0; min-width: 44px; justify-content: center; grid-row: 1; }
-    .x { grid-column: 2; }
-    .linkedin { grid-column: 3; margin-right: -10px; }
-    footer a:first-child { grid-area: 1 / 1; }
-    .back { grid-area: 2 / 2 / auto / span 2; justify-self: end; }
-  }
-  @media (max-width: 360px) {
-    footer { inset-inline: 12px; }
-    footer a { gap: .28em; }
-  }
   @media (max-height: 500px) and (orientation: landscape) {
     .cue, footer { bottom: 1%; font-size: 13px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    footer a:is(:hover, :focus-visible) :global(svg) { transform: none; }
     main:is(.loading, .ready) { height: calc(200svh + 100dvh); }
     #inn { top: 100svh; }
   }

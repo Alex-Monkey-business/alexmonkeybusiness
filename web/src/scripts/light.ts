@@ -4,10 +4,13 @@
 import { cast, sequence } from './powder';
 import { createWarp, type Painting } from './warp';
 
+/** The bulbs along the eaves of the hut, in the painting's own pixels. */
+export const bulbs = [[414, 473], [559, 456], [718, 440], [848, 424], [947, 399], [1047, 434], [1165, 450], [1289, 472]];
+
 export type Hour = 'day' | 'evening' | 'night';
 type Stops = [number, string][];
 export type Kind = keyof typeof kinds;
-const kinds = { mountain: 0, ridge: .25, trees: 1, desk: 2, fingers: 3, skis: 4, figure: 5, box: 6, paper: 7 };
+const kinds = { mountain: 0, ridge: .25, trees: 1, desk: 2, fingers: 3, skis: 4, rider: 4.7, jumper: 4.75, figure: 5, hut: 5.2, crowd: 5.3, host: 5.4, box: 6, paper: 7 };
 
 interface Mood {
   sky: Stops; ground: Stops; lit: Stops; shade: Stops; branch: Stops; glow: Stops;
@@ -38,6 +41,7 @@ const rows = ['ground', 'lit', 'shade', 'branch', 'glow'] as const;
 
 const paint = `
 uniform float kind, night;
+const vec2 bulbs[8] = vec2[8](${bulbs.map(([x, y]) => `vec2(${x}, ${y})`).join(', ')});
 vec3 ramp(float row, float l) {
   return textureLod(two, vec2((clamp(l, 0., 1.) * 255. + .5) / 256., (row * 4. + 2.) / 20.), 0.).rgb;
 }
@@ -88,10 +92,10 @@ void main() {
     bool seated = kind < 3.5;
     if (night < .5) {
       o = c * vec3(1, .85, .78) + vec3(.02, 0, .05);
-      if (kind < 5.5) o += .55 * rim(vec2(0, 9)) * vec3(1, .6, .31) * (.4 + l);
+      if (kind < 5.5 && (kind < 2.5 || kind > 3.5)) o += .55 * rim(vec2(0, 9)) * vec3(1, .6, .31) * (.4 + l);
     } else {
       o = pow(c, vec3(1.12)) * vec3(.58, .47, .64) + vec3(0, .01, .07) * (.3 + l);
-      if (kind < 5.5) o += .28 * rim(vec2(-.4, 6)) * vec3(.68, .75, 1) * (.3 + l);
+      if (kind < 5.5 && (kind < 2.5 || kind > 3.5)) o += .28 * rim(vec2(-.4, 6)) * vec3(.68, .75, 1) * (.3 + l);
       if (seated) {
         // The screen is the lamp now.
         float reach = pow(bell(length((p - vec2(700, 300)) / vec2(1.15, 1)) / 430.), .35);
@@ -103,6 +107,37 @@ void main() {
         o += bell(length((p - vec2(800, 400)) / vec2(85, 55))) * l * vec3(.55, .72, 1) * .4;
       }
       if (kind > 5.5) o += bell((uv.x * 840. - 437.) / 390.) * bell((uv.y * 600. - 183.) / 150.) * c * vec3(1, .69, .38) * .55;
+    }
+    if (kind > 5.1 && kind < 5.5) {
+      // The lamps in the hut are lit whatever the hour, and he stands in them.
+      // The dancers only catch some of it.
+      if (kind > 5.25) o = mix(o, c, kind > 5.35 ? .72 : .34);
+      else {
+        vec3 wide = at(uv, 2.).rgb;
+        float white = smoothstep(.62, .45, range(wide)) * smoothstep(.5, .62, light(wide)) * smoothstep(.62, .5, r) * smoothstep(.36, .5, l);
+        o = mix(o, ramp(0., l), white);
+        float inside = step(545., p.x) * step(p.x, 1252.) * step(478., p.y) * step(p.y, 812.);
+        float lamp = smoothstep(.3, .55, c.r - c.b) * smoothstep(.45, .7, c.r);
+        // White hot in the middle, so they go by where they hang.
+        float bulb = 0.;
+        for (int i = 0; i < 8; i++) bulb = max(bulb, smoothstep(24., 15., distance(p, bulbs[i])));
+        bulb *= smoothstep(.5, .7, l);
+        o = mix(o, c, max(lamp * mix(.75, 1., inside), bulb));
+      }
+    }
+    if (kind > 4.6 && kind < 4.8) {
+      // Somebody in the open, with the snow he throws up. That is lit like the
+      // mountain behind it, and at night it catches more of the moon than what
+      // lies still. In the evening his suit has to stand off a glowing slope.
+      vec3 suit = night > .5 ? c * vec3(.86, .66, .8) + vec3(0, .01, .05) : c * vec3(.88, .66, .62);
+      float sun = smoothstep(-.06, .16, c.r - c.b) * smoothstep(.25, .6, l);
+      vec3 snow = mix(ramp(2., l), ramp(1., l), sun);
+      if (night > .5) snow = mix(snow, ramp(1., 1.), smoothstep(.38, .7, l) * .75) + .04 * smoothstep(.5, .8, l);
+      // The rise in front is in the shade of evening, and so is what flies off it.
+      if (kind > 4.72) snow = night > .5 ? c * vec3(.7, .82, 1.12) + .05 : c * vec3(.8, .83, 1.03);
+      float gear = smoothstep(.36, .28, l) * smoothstep(.17, .1, r);
+      snow = mix(snow, c * (night > .5 ? vec3(.8, .9, 1.45) : vec3(.78, .66, .85)), gear);
+      o = mix(snow, suit, smoothstep(.34, .46, c.r - c.b));
     }
     // What lies in the snow is snow.
     if (kind < 2.5 || (kind > 3.5 && kind < 4.5)) {
