@@ -111,7 +111,18 @@ void main() {
     if (kind > 5.1 && kind < 5.5) {
       // The lamps in the hut are lit whatever the hour, and he stands in them.
       // The dancers only catch some of it.
-      if (kind > 5.25) o = mix(o, c, kind > 5.35 ? .72 : .34);
+      if (kind > 5.25) {
+        o = mix(o, c, kind > 5.35 ? .72 : .34);
+        if (kind < 5.35) {
+          // Warm from the hatch on the side that faces it, and the blue of the
+          // evening on the other. The first 40 pictures stand to the left of it.
+          float side = floor(uv.y * 6.) * 12. + floor(uv.x * 12.) < 39.5 ? 1. : -1., px = float(textureSize(one, 0).x) / 3984.;
+          // Bare skin is light already, and only gets warmer.
+          float skin = smoothstep(.12, .26, c.r - c.b) * smoothstep(.36, .5, l);
+          o += rim(vec2(9. * side, -2) * px) * mix(vec3(1, .5, .16) * (.22 + .75 * l), vec3(.2, .05, -.06), skin);
+          o += rim(vec2(-7. * side, -3) * px) * vec3(.2, .36, .95) * (.2 + .5 * l) * (1. - .7 * skin);
+        }
+      }
       else {
         vec3 wide = at(uv, 2.).rgb;
         float white = smoothstep(.62, .45, range(wide)) * smoothstep(.5, .62, light(wide)) * smoothstep(.62, .5, r) * smoothstep(.36, .5, l);
@@ -129,15 +140,20 @@ void main() {
       // Somebody in the open, with the snow he throws up. That is lit like the
       // mountain behind it, and at night it catches more of the moon than what
       // lies still. In the evening his suit has to stand off a glowing slope.
-      vec3 suit = night > .5 ? c * vec3(.86, .66, .8) + vec3(0, .01, .05) : c * vec3(.88, .66, .62);
+      vec3 suit = night > .5 ? c * vec3(.86, .66, .8) + vec3(0, .01, .05) : c * vec3(.80, .46, .52);
       float sun = smoothstep(-.06, .16, c.r - c.b) * smoothstep(.25, .6, l);
       vec3 snow = mix(ramp(2., l), ramp(1., l), sun);
       if (night > .5) snow = mix(snow, ramp(1., 1.), smoothstep(.38, .7, l) * .75) + .04 * smoothstep(.5, .8, l);
       // The rise in front is in the shade of evening, and so is what flies off it.
       if (kind > 4.72) snow = night > .5 ? c * vec3(.7, .82, 1.12) + .05 : c * vec3(.8, .83, 1.03);
       float gear = smoothstep(.36, .28, l) * smoothstep(.17, .1, r);
-      snow = mix(snow, c * (night > .5 ? vec3(.8, .9, 1.45) : vec3(.78, .66, .85)), gear);
-      o = mix(snow, suit, smoothstep(.34, .46, c.r - c.b));
+      // His skis are dark, and so is the wood behind them. They catch the sky.
+      if (kind > 4.72) snow = mix(snow, c * (night > .5 ? vec3(.9, 1.05, 1.7) : vec3(.95, .85, 1.25)) + vec3(.015, .02, .06), gear);
+      else snow = mix(snow, c * (night > .5 ? vec3(.8, .9, 1.45) : vec3(.78, .66, .85)), gear);
+      float fabric = smoothstep(.34, .46, c.r - c.b);
+      o = mix(snow, suit, fabric);
+      // A bright edge on the side of the sky takes him off the slope.
+      if (kind > 4.72) o += max(fabric, .3 * gear) * rim(vec2(1.5, 6)) * (night > .5 ? vec3(.3, .38, .6) : vec3(.75, .5, .36));
     }
     // What lies in the snow is snow.
     if (kind < 2.5 || (kind > 3.5 && kind < 4.5)) {

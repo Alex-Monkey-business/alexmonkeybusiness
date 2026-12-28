@@ -40,7 +40,7 @@ export interface Place {
 }
 
 export function createJump(ctx: CanvasRenderingContext2D, ready: () => void) {
-  let sheet = film.large as Sheet, lit: Painting | undefined, asked = false, missed = false, turned = 0;
+  let sheet = film.large as Sheet, lit: Painting | undefined, asked = false, missed = false, turned = 0, tries = 0;
   let relit = (picture: Painting, _kind: 'jumper') => picture;
 
   /** When there is nothing else to do. Safari has no such thing, so it waits a little. */
@@ -60,11 +60,18 @@ export function createJump(ctx: CanvasRenderingContext2D, ready: () => void) {
     let image: ImageBitmap;
     try {
       // Unpacked off the main thread, so the scroll never waits for it.
-      const answer = await fetch(`/assets/fri/hopp${small ? '-small' : ''}.webp?3`, { priority: 'low' });
+      const answer = await fetch(`/assets/fri/hopp${small ? '-small' : ''}.webp?5`, { priority: 'low' });
       image = await createImageBitmap(await answer.blob());
-    } catch { return; }
+    } catch {
+      // The net may be back in a while.
+      if (turn === turned && ++tries < 4) setTimeout(() => { if (turn === turned) asked = false; }, 4000);
+      return;
+    }
     await idle();
-    if (turn !== turned) return;
+    if (turn !== turned) {
+      image.close();
+      return;
+    }
     const plain = document.createElement('canvas');
     plain.width = image.width;
     plain.height = image.height;
@@ -142,11 +149,12 @@ export function createJump(ctx: CanvasRenderingContext2D, ready: () => void) {
       // Measured with every picture of him, from a small phone to a wide screen:
       // body, skis and poles are never in front of the hatch or the dancers. So he
       // goes up steeply, is small early, and is past the hut before he comes down.
-      const t = (at - lip) / (land - lip), size = 1 / mix(1 / big, 1 / small, t ** (tall ? .7 : .94)), [midX, midY] = middles[n];
+      const t = (at - lip) / (land - lip), size = 1 / mix(1 / big, 1 / small, t ** (tall ? .6 : .94)), [midX, midY] = middles[n];
       const [offX, offY] = middles[lip], [onX, onY] = middles[land];
       const fromX = lipX + offX * big, fromY = lipY + offY * big, toX = downX + onX * small, toY = downY + onY * small;
+      // On a phone the hut is right in front of him, so there he pops off the lip.
       const up = t ** (tall ? 1 : 1.37);
-      const bodyX = mix(fromX, toX, mix(t, ease(0, 1, t), .88)), bodyY = mix(fromY, toY, t) - .6 * h * 4 * up * (1 - up);
+      const bodyX = mix(fromX, toX, mix(t, ease(0, 1, t), .88)), bodyY = mix(fromY, toY, t) - .6 * h * 4 * up * (1 - up) - (tall ? 1.1 * h * t * (1 - t) ** 6 : 0);
       // His shadow, down and to the right, on the rise he leaves. The next snow it
       // could lie on is where he lands, and there it is part of his own pictures.
       const shade = sheet.shades[n - lip];

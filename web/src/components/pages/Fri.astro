@@ -147,7 +147,8 @@ const card = new URL('/brand/social-card-fri.jpg?v=2', Astro.site).href;
     text-decoration: none;
     gap: .6em;
   }
-  a:focus-visible { outline: 3px solid #ff661d; outline-offset: 4px; }
+  /* Orange is lost on the snow. */
+  a:focus-visible { outline: 3px solid #0a1440; outline-offset: 6px; }
   a:hover { text-decoration: underline; text-underline-offset: 4px; }
   h1 {
     left: var(--pad);
@@ -196,6 +197,7 @@ const card = new URL('/brand/social-card-fri.jpg?v=2', Astro.site).href;
   .back {
     margin-left: auto;
     gap: .34em;
+    word-spacing: .14em;
     font-weight: 730;
     font-style: italic;
   }

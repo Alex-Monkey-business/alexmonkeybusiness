@@ -7,7 +7,7 @@ void main() { uv = vec2(at.x, 1. - at.y); gl_Position = vec4(at * 2. - 1., 0, 1)
 
 /** `body` is the fragment shader, with the paintings as `one` and `two`. */
 export function createWarp(body: string) {
-  const canvas = document.createElement('canvas');
+  let canvas = document.createElement('canvas');
   const places = new Map<string, WebGLUniformLocation | null>(), sources: Painting[] = [], textures: WebGLTexture[] = [];
   let gl: WebGL2RenderingContext | null = null, ready = false, program: WebGLProgram;
 
@@ -40,6 +40,13 @@ ${body}`;
 
   /** The bent painting, or nothing on a machine that can't do it. */
   return (paintings: Painting[], width: number, height: number, values: Record<string, number>): Painting | undefined => {
+    if (gl?.isContextLost()) {
+      // A phone may take it away while you are elsewhere. Start over.
+      canvas = document.createElement('canvas');
+      ready = false;
+      places.clear();
+      sources.length = textures.length = 0;
+    }
     if (!ready) prepare();
     if (!gl || gl.isContextLost()) return;
     paintings.forEach((painting, i) => {

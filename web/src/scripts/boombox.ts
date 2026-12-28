@@ -146,7 +146,7 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
       leaving = false;
       return volume(1, .8);
     }
-    if (declined || (!audio.paused && !audio.error)) return;
+    if (declined || (!audio.paused && !audio.error)) return tell();
     // Tabbed here, on the way through the page. That is not asking for a song.
     if (tabbed) return wait(true);
     if (!audio.src || audio.error) audio.src = tape;
@@ -169,8 +169,15 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
     if (event.target instanceof Element && event.target.closest('a, button, input, dialog')) return;
     start();
   }
+  /** The words by the DJ. Once you have stopped him they say how to start him
+      again, but then only he and they will do, not a tap anywhere. */
+  function tell() {
+    hint.classList.toggle('on', there && audio.paused && (waiting || declined));
+  }
+  let waiting = false;
   function wait(on: boolean) {
-    hint.classList.toggle('on', on);
+    waiting = on;
+    tell();
     // An iPhone only makes a click of a tap when something inside the page
     // listens for it. The document itself does not count.
     for (const [event, where] of [['click', page], ['keydown', document]] as const) {
@@ -184,6 +191,7 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
     const on = !audio.paused && !audio.ended && !audio.error;
     playing = on && audio.readyState > 2;
     if (on) wait(false);
+    else tell();
     for (const button of [play, party]) button.setAttribute('aria-pressed', String(on));
     request();
   }
@@ -195,11 +203,16 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
   audio.addEventListener('pause', () => {
     if (sounded && there && !leaving && audio.paused && !audio.ended) declined = true;
     sounded = false;
+    tell();
   });
   // The same tape, from either end of the page.
   for (const button of [play, party]) button.addEventListener('click', () => {
     if (audio.paused || audio.error || leaving) start();
     else stop();
+  });
+  hint.addEventListener('click', event => {
+    event.stopPropagation();
+    start();
   });
   hush.addEventListener('click', () => {
     stop();

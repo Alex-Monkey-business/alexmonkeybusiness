@@ -141,7 +141,7 @@ export async function start() {
     const height = Math.max((h - peakY) / .834, Math.min(h * 1.24, width * .56));
     const top = peakY - height * .166;
     if (light.sky(ctx, w, h)) {
-      light.heavens(ctx, peakX, peakY, w, h, w * -.1, portrait ? h * -.26 : h * -.082);
+      light.heavens(ctx, peakX, peakY, w, h, w * -.1, portrait ? h * -.26 : h * (h < 480 ? -.02 : -.082));
     } else ctx.drawImage(mountain, 4, 4, 500, 500, 0, 0, w, h);
     ctx.drawImage(backdrop, left, top, width, height);
     ctx.save();
@@ -155,7 +155,7 @@ export async function start() {
     // Keep the cobalt paper fixed behind the moving ridge. Only sample
     // clear sky from the upper left corner of the original illustration.
     if (light.sky(ctx, w, h, over)) {
-      light.heavens(ctx, peakX, peakY, w, h, w * -.3, h * -.09);
+      light.heavens(ctx, peakX, peakY, w, h, w * -.3, h * (h < 480 ? -.02 : -.09));
     } else {
       ctx.fillStyle = '#052fb0';
       ctx.fillRect(-over, -over, w + 2 * over, h + 2 * over);
@@ -305,6 +305,7 @@ export async function start() {
   let fading = 0;
   const grove = document.createElement('canvas');
   [grove.width, grove.height] = [2172, 724];
+  let lit: Hour | undefined;
   function relight(hour: Hour) {
     light.set(hour, plain[0]);
     [mountain, desk, trees, chair, skier, skis] = plain.map((painting, i) => {
@@ -354,12 +355,14 @@ export async function start() {
     prepareBackdrop();
     typing.relight(sheet => light.on(sheet, 'fingers'));
     box.relight(part => light.on(part, 'box'), light.snow('#fff8ec'), light.hour === 'night' ? '#a99a9c' : '#f7e2bf');
-    afterski.relight(light.on, light.snow('#fff6e6'), light.hour !== 'day', light.snow('#5f73cc'), atHut);
+    // The same light again, with sharper paintings, is nothing new to these two.
+    if (lit !== light.hour) afterski.relight(light.on, light.snow('#fff6e6'), light.hour !== 'day', light.snow('#5f73cc'), atHut);
     // Both riders are cut from the paintings, so they have to be cut again.
     first = createRider(ctx, skier, lining => light.on(lining, 'figure'));
     second = undefined;
     riders.relight(light.on);
-    jumper.relight(light.on);
+    if (lit !== light.hour) jumper.relight(light.on);
+    lit = light.hour;
   }
   const hours: Hour[] = ['day', 'evening', 'night'];
   const following = () => hours[(hours.indexOf(light.hour) + 1) % hours.length];
@@ -697,7 +700,7 @@ export async function start() {
     const back = wood * (.42 + .75 * size), under = line(size * .5) + hidden;
     woods(w * .5 - dx * 4, under, back);
     rave.trees(w * .5 - dx * 4 - back * .52, under - back * .97 / 3, back);
-    afterski.draw(hutX, hutY, unit, box, light.snow('#5f73cc'), portrait);
+    afterski.draw(hutX, hutY, unit, box, portrait);
     rave.rim(afterski.painting);
     party.style.transform = `translate(${hutX + target.x * unit}px,${hutY + target.y * unit}px) translate(-50%, -50%)`;
     // On the wall under the counter, in front of him.
@@ -738,7 +741,7 @@ export async function start() {
       : clamp((scrolled - touchDown) / runOut);
     const trip = still ? (p < .69 ? 0 : 1) : clamp((scrolled - touchDown - runOut) / (length / openingHeight - touchDown - runOut));
     outing = still ? 0 : scrolled - touchDown - exit * runOut;
-    if (!still && outing > -3) void jumper.load();
+    if (!still && scrolled > 4) void jumper.load();
     atHut = trip > .1;
     // Not for those who stay at the desk, and in good time for the rest.
     if (still ? p > .3 : scrolled > 2.5) afterski.load();
@@ -841,8 +844,10 @@ export async function start() {
 
   function tick(now: number) {
     frame = 0;
-    // Wind and fingers alone are fine with half the frames.
-    if (idle && now - last < 30) {
+    // Wind and fingers alone are fine with half the frames, and the hut with
+    // even fewer when nobody plays.
+    const pause = atHut && box.beat === null ? 46 : 30;
+    if (idle && now - last < pause) {
       frame = requestAnimationFrame(tick);
       return;
     }
@@ -852,7 +857,7 @@ export async function start() {
     const blend = reduce.matches || touch.matches ? 1 : 1 - Math.exp(-Math.min(50, now - last) / 80);
     const elapsed = now - last, before = position;
     if (slow > 20) breath = Math.max(0, breath - Math.min(100, elapsed) / 1500);
-    else if (loaded && (idle || (box.beat !== null && position === goal))) slow = elapsed > 60 ? slow + 1 : Math.max(0, slow - 1);
+    else if (loaded && (idle || (box.beat !== null && position === goal))) slow = elapsed > (idle && pause > 30 ? 90 : 60) ? slow + 1 : Math.max(0, slow - 1);
     last = now;
     position = mix(position, goal, blend);
     dx = mix(dx, mouseX, blend);

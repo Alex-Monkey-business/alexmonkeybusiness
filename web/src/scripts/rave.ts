@@ -16,10 +16,10 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const smooth = (n: number) => { n = clamp(n); return n * n * (3 - 2 * n); };
 
 // The hut is measured in its own 1536 × 1024 pixels, from the doorstep. The
-// lamp stands behind the left slope of the roof, half of it below the snow. On
+// lamp stands behind the left slope of the roof, just below the edge of the snow. On
 // an upright screen that end of the hut is out of the picture, so it moves in.
 const step = [768, 905];
-const lamps = { wide: [188, 386], narrow: [574, 274] } as const;
+const lamps = { wide: [188, 400], narrow: [574, 288] } as const;
 
 // Which way the beams point, in degrees from straight right. `rest` is where
 // they gather in the quiet parts: four bundles, and the first in each stays on.
@@ -79,15 +79,15 @@ function stroke(seed: number) {
     const far = x / long, half = 1.3 + 15.5 * far, i = (y * long + x) * 4;
     const rough = (noise(x / 11, y / 3 + 9) - .5) * (.9 + 8 * far) + (next() - .5) * (.5 + 4 * far);
     const away = Math.abs(y + .5 - thick / 2) + rough;
-    const body = clamp(half - away + .5), core = clamp(half * mix(.62, .34, far) - away + .5);
+    const body = clamp(half - away + .5), core = clamp(half * mix(.72, .46, far) - away + .5);
     // Bristles run along the beam, and leave more bare paper the further out it gets.
     const dry = mix(1, smooth((.55 * noise(x / 46, y / 1.7) + .45 * noise(x / 210, 40)) * 3.4 - 1.05), Math.min(1, .25 + far * 2.2));
     const fade = 1.2 * (1 - far) ** 1.15 * (.4 + .6 * smooth((1 - far) * 4));
     const pale = core * (1 - far) ** 2.5;
-    image.data[i] = mix(20, 160, pale);
-    image.data[i + 1] = mix(110, 255, Math.min(1, core * .82 + pale * .18));
-    image.data[i + 2] = mix(255, 226, core);
-    image.data[i + 3] = 255 * body * mix(.42, 1, core) * fade * mix(.22, 1, dry) * (.72 + .28 * next());
+    image.data[i] = mix(10, 170, pale) + 40 * core;
+    image.data[i + 1] = mix(66, 255, Math.min(1, core * .9 + pale * .1));
+    image.data[i + 2] = mix(255, 214, core);
+    image.data[i + 3] = 255 * body * mix(.5, 1, core) * Math.min(1, 1.5 * fade) * mix(.4, 1, dry) * (.78 + .22 * next());
   }
   c.putImageData(image, 0, 0);
   return made;
@@ -192,7 +192,7 @@ export function createRave(ctx: Pen, still: () => boolean) {
   function prepare() {
     art ??= {
       strokes: [5, 19, 42].map(stroke),
-      violet: bank(12, ['104, 22, 104', '134, 26, 92', '78, 24, 120']),
+      violet: bank(12, ['168, 34, 140', '190, 40, 130', '126, 36, 170']),
       blue: bank(31, ['30, 84, 255', '52, 60, 255', '24, 120, 240']),
       cone: shaft(),
       lamp: glow(128, [[0, '#f2fffb'], [.07, '#d8fff8'], [.12, 'rgba(90, 225, 240, .55)'], [.26, 'rgba(50, 130, 250, .2)'], [.58, 'rgba(80, 66, 240, .06)'], [1, 'rgba(70, 70, 255, 0)']]),
@@ -277,9 +277,9 @@ export function createRave(ctx: Pen, still: () => boolean) {
       ctx.transform(cos, sin, -sin, cos, x, y);
       // Two brushes that trade places, as snow drifts through the light.
       const drift = .5 + .5 * Math.sin(b * 1.7 + own);
-      ctx.globalAlpha = alpha * mix(.35, .8, drift);
+      ctx.globalAlpha = alpha * mix(.5, 1, drift);
       ctx.drawImage(art!.strokes[look], 0, -tall / 2, length, tall);
-      ctx.globalAlpha = alpha * mix(.8, .35, drift);
+      ctx.globalAlpha = alpha * mix(1, .5, drift);
       ctx.drawImage(art!.strokes[(look + 1) % 3], 0, -tall / 2, length, tall);
       ctx.restore();
     }
@@ -312,9 +312,9 @@ export function createRave(ctx: Pen, still: () => boolean) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     // Haze that lies along the horizon, far wider than the hut.
-    const across = Math.max(w * .9, 1900 * unit), tall = 760 * unit + h * .14, low = floor - 250 * unit;
-    const air = force * (hour === 'night' ? .62 : .46) * (.55 + .3 * open + .15 * swell);
-    for (const [bank, share, off] of [[art!.violet, 1 - .55 * tint, -.12], [art!.blue, .12 + .4 * tint, .1]] as const) {
+    const across = Math.max(w * .9, 1900 * unit), tall = 760 * unit + h * .14, low = floor - 300 * unit;
+    const air = force * (hour === 'night' ? 1 : .85) * (.55 + .3 * open + .15 * swell);
+    for (const [bank, share, off] of [[art!.violet, 1.45 - .4 * tint, -.12], [art!.blue, .1 + .3 * tint, .1]] as const) {
       ctx.globalAlpha = air * share;
       ctx.drawImage(bank, x + across * (off - (narrow ? .3 : .42)), low - tall * .62, across, tall);
     }
@@ -359,7 +359,7 @@ export function createRave(ctx: Pen, still: () => boolean) {
     ctx.drawImage(woods, left, top, width, width / 3);
     // Haze in between, down on the snow.
     const across = 1150 * unit, [x] = lamp();
-    ctx.globalAlpha = force * (.17 + .08 * open + .05 * swell);
+    ctx.globalAlpha = force * (.27 + .1 * open + .05 * swell);
     ctx.drawImage(art!.violet, x - across * .62, place.y - 480 * unit, across, 470 * unit);
     ctx.drawImage(art!.violet, place.x + 380 * unit, place.y - 420 * unit, across * .8, 390 * unit);
     for (const [px, py, size] of points) {
