@@ -115,8 +115,8 @@ void main() {
         o = mix(o, c, kind > 5.35 ? .72 : .34);
         if (kind < 5.35) {
           // Warm from the hatch on the side that faces it, and the blue of the
-          // evening on the other. The first 40 pictures stand to the left of it.
-          float side = floor(uv.y * 6.) * 12. + floor(uv.x * 12.) < 39.5 ? 1. : -1., px = float(textureSize(one, 0).x) / 3984.;
+          // evening on the other. The wider pictures stand to the left of it.
+          float side = fract(uv.x * 8.) < .5996 ? 1. : -1., px = float(textureSize(one, 0).x) / 3816.;
           // Bare skin is light already, and only gets warmer.
           float skin = smoothstep(.12, .26, c.r - c.b) * smoothstep(.36, .5, l);
           o += rim(vec2(9. * side, -2) * px) * mix(vec3(1, .5, .16) * (.22 + .75 * l), vec3(.2, .05, -.06), skin);
