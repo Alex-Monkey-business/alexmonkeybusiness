@@ -177,7 +177,7 @@ export function createRave(ctx: Pen, still: () => boolean) {
   let art: { strokes: HTMLCanvasElement[]; violet: HTMLCanvasElement; blue: HTMLCanvasElement; cone: HTMLCanvasElement; lamp: HTMLCanvasElement; pink: HTMLCanvasElement } | undefined;
   let hour: Hour = 'day', wood: Painting | undefined, woods: HTMLCanvasElement | undefined;
   let roof: HTMLCanvasElement | undefined, roofOf: Painting | undefined, roofNarrow = false;
-  let place: Place, level = 0, beat = 0, last = 0, damp = 0;
+  let place: Place, level = 0, beat = 0, last = 0;
   // The sky without the mountain, kept for as long as the camera stands still.
   let clear: Path2D, clearAt = '';
   // Worked out once per frame, in `sky`.
@@ -305,7 +305,7 @@ export function createRave(ctx: Pen, still: () => boolean) {
   function sky(at: Place, music: Music) {
     place = at;
     follow(music);
-    force = hour === 'day' ? 0 : level * smooth((at.near - .04) / .22) * (hour === 'night' ? 1 : .8) * (1 - .75 * damp);
+    force = hour === 'day' ? 0 : level * smooth((at.near - .04) / .22) * (hour === 'night' ? 1 : .8);
     if (force < .01) return;
     prepare();
     const { w, h, unit, narrow, y: floor } = at, [x, y] = lamp();
@@ -400,7 +400,5 @@ export function createRave(ctx: Pen, still: () => boolean) {
 
   return {
     relight, sky, trees, rim,
-    /** Hold the light back, 0 to 1, while somebody passes in front of it. */
-    dim(amount: number) { damp = clamp(amount); },
   };
 }

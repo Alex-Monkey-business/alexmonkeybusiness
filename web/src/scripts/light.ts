@@ -10,7 +10,7 @@ export const bulbs = [[414, 473], [559, 456], [718, 440], [848, 424], [947, 399]
 export type Hour = 'day' | 'evening' | 'night';
 type Stops = [number, string][];
 export type Kind = keyof typeof kinds;
-const kinds = { mountain: 0, ridge: .25, trees: 1, desk: 2, fingers: 3, skis: 4, rider: 4.7, jumper: 4.75, figure: 5, hut: 5.2, crowd: 5.3, host: 5.4, box: 6, paper: 7 };
+const kinds = { mountain: 0, ridge: .25, trees: 1, desk: 2, fingers: 3, skis: 4, rider: 4.7, figure: 5, hut: 5.2, crowd: 5.3, host: 5.4, box: 6, paper: 7 };
 
 interface Mood {
   sky: Stops; ground: Stops; lit: Stops; shade: Stops; branch: Stops; glow: Stops;
@@ -140,20 +140,14 @@ void main() {
       // Somebody in the open, with the snow he throws up. That is lit like the
       // mountain behind it, and at night it catches more of the moon than what
       // lies still. In the evening his suit has to stand off a glowing slope.
-      vec3 suit = night > .5 ? c * vec3(.86, .66, .8) + vec3(0, .01, .05) : c * vec3(.80, .46, .52);
+      vec3 suit = night > .5 ? c * vec3(.86, .66, .8) + vec3(0, .01, .05) : c * vec3(.92, .52, .52);
       float sun = smoothstep(-.06, .16, c.r - c.b) * smoothstep(.25, .6, l);
       vec3 snow = mix(ramp(2., l), ramp(1., l), sun);
       if (night > .5) snow = mix(snow, ramp(1., 1.), smoothstep(.38, .7, l) * .75) + .04 * smoothstep(.5, .8, l);
-      // The rise in front is in the shade of evening, and so is what flies off it.
-      if (kind > 4.72) snow = night > .5 ? c * vec3(.7, .82, 1.12) + .05 : c * vec3(.8, .83, 1.03);
       float gear = smoothstep(.36, .28, l) * smoothstep(.17, .1, r);
-      // His skis are dark, and so is the wood behind them. They catch the sky.
-      if (kind > 4.72) snow = mix(snow, c * (night > .5 ? vec3(.9, 1.05, 1.7) : vec3(.95, .85, 1.25)) + vec3(.015, .02, .06), gear);
-      else snow = mix(snow, c * (night > .5 ? vec3(.8, .9, 1.45) : vec3(.78, .66, .85)), gear);
-      float fabric = smoothstep(.34, .46, c.r - c.b);
-      o = mix(snow, suit, fabric);
-      // A bright edge on the side of the sky takes him off the slope.
-      if (kind > 4.72) o += max(fabric, .3 * gear) * rim(vec2(1.5, 6)) * (night > .5 ? vec3(.3, .38, .6) : vec3(.75, .5, .36));
+      // His skis are dark, and catch a little of the sky.
+      snow = mix(snow, c * (night > .5 ? vec3(.8, .9, 1.45) : vec3(.78, .66, .85)), gear);
+      o = mix(snow, suit, smoothstep(.34, .46, c.r - c.b));
     }
     // What lies in the snow is snow.
     if (kind < 2.5 || (kind > 3.5 && kind < 4.5)) {
@@ -266,10 +260,11 @@ export function createLight() {
     c.restore();
   }
 
-  /** A new sky, `over` pixels past every edge. Gives up if the painted one will do. */
-  function sky(ctx: CanvasRenderingContext2D, w: number, h: number, over = 0) {
+  /** A new sky, `over` pixels past every edge, down to the horizon at `floor` of
+      the height. Gives up if the painted one will do. */
+  function sky(ctx: CanvasRenderingContext2D, w: number, h: number, over = 0, floor = .72) {
     if (!mood) return false;
-    const fall = ctx.createLinearGradient(0, 0, 0, h * .72);
+    const fall = ctx.createLinearGradient(0, 0, 0, h * floor);
     for (const [at, color] of mood.sky) fall.addColorStop(at, color);
     ctx.fillStyle = fall;
     ctx.fillRect(-over, -over, w + 2 * over, h + 2 * over);
