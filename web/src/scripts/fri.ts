@@ -314,7 +314,7 @@ export async function start() {
     if (!breath || !atDesk) return;
     drop.hit(force);
     swing += .3 * force;
-  });
+  }, () => tv.begin());
   const typing = createTyping(ctx), wind = createWind();
   const afterski = createAfterski(ctx, request, () => reduce.matches);
   const rave = createRave(ctx, () => reduce.matches);
@@ -418,7 +418,8 @@ export async function start() {
   }
   turn.addEventListener('click', () => turnTo(following()));
 
-  // The hut fills the whole screen, for a television. The record player is the way in.
+  // The hut fills the whole screen, for a television. The record player is the way in,
+  // and so is asking the DJ to play.
   let raised = 0, lifting = false, daylight = false;
   const tv = createShow({
     request, box,

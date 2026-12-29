@@ -58,7 +58,7 @@ void main() {
   color = body + look(two, q) * (1. - body.a);
 }`;
 
-export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void, still: () => boolean, dropped: (force: number) => void) {
+export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void, still: () => boolean, dropped: (force: number) => void, asked: () => void) {
   const play = document.querySelector<HTMLButtonElement>('.play-box')!;
   const party = document.querySelector<HTMLButtonElement>('.play-dj')!;
   const hint = document.querySelector<HTMLElement>('.sound-hint')!;
@@ -193,7 +193,9 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
   function touched(event: Event) {
     if (event instanceof KeyboardEvent && (busy.test(event.key) || event.metaKey || event.ctrlKey || event.altKey)) return;
     if (event.target instanceof Element && event.target.closest('a, button, input, dialog')) return;
-    start();
+    // A tap where it says to tap is asking for the show. Any old key is not.
+    if (event instanceof KeyboardEvent) start();
+    else asked();
   }
   /** The words by the DJ. Once you have stopped him they say how to start him
       again, but then only he and they will do, not a tap anywhere. */
@@ -246,12 +248,14 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
   });
   // The same tape, from either end of the page.
   for (const button of [play, party]) button.addEventListener('click', () => {
-    if (audio.paused || audio.error || leaving) start();
-    else stop();
+    if (!audio.paused && !audio.error && !leaving) stop();
+    // By the hut the picture fills the screen as well. The box only plays.
+    else if (button === party) asked();
+    else start();
   });
   hint.addEventListener('click', event => {
     event.stopPropagation();
-    start();
+    asked();
   });
   hush.addEventListener('click', () => {
     stop();
