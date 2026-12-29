@@ -988,7 +988,9 @@ export async function start() {
   }
   canvas.addEventListener('contextrestored', () => revive());
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && ctx.isContextLost?.()) revive();
+    if (document.hidden) return;
+    if (ctx.isContextLost?.()) revive();
+    else afterski.check();
   });
   addEventListener('scroll', request, { passive: true });
   // Tabbing to the link down there takes you to where it is.
@@ -1022,4 +1024,6 @@ export async function start() {
   relight(light.hour);
   loaded = true;
   request();
+  // The hut and the three in it, once the opening has all it needs.
+  setTimeout(() => afterski.early(), 300);
 }
