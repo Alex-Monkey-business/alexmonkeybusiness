@@ -37,9 +37,8 @@ const records = [178, 593];
 const round = 10;
 // While nobody plays he holds a record up and looks at it. How he takes it off the deck is
 // a film of its own, that begins in the same pose as the other two. Backwards, he puts it
-// on. These are its pictures, counted in the film: closer together where he moves most.
-const picks = [1, 4, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, 27, 29, 31,
-  ...Array.from({ length: 30 }, (_, i) => 33 + i), 65, 69, 76];
+// on. These are its pictures, counted in the film: all of them until he only stands there.
+const picks = [...Array.from({ length: 68 }, (_, i) => 1 + i), 70, 72, 74, 76];
 const top = picks[picks.length - 1];
 
 // Two stacks of speakers in the snow at either end of the hut, from the middle of the
@@ -309,7 +308,7 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
       if (!whole) hang();
     }
     // The record is in his hand, and turns with him.
-    if (whole && pick && picked !== light) fresh = await fetched(`dj-pick${small() ? '-small' : ''}`, 'host', turn, 'low');
+    if (whole && pick && picked !== light) fresh = await fetched(`dj-record${small() ? '-small' : ''}`, 'host', turn, 'low');
     if (turn !== times) return;
     rest();
     if (whole) hang();
@@ -338,7 +337,7 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     const { deviceMemory = 8, connection } = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
     if (deviceMemory < 3 || connection?.saveData) return;
     if (!pick || picked !== paint) {
-      const light = paint, lit = await fetched(`dj-pick${small() ? '-small' : ''}`, 'host', turn, 'low');
+      const light = paint, lit = await fetched(`dj-record${small() ? '-small' : ''}`, 'host', turn, 'low');
       if (turn !== times) return;
       if (lit) {
         rest();
@@ -414,7 +413,9 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
 
   // How dark the hut is: 1 while nobody plays, 0 when the party is on.
   const blackout = createBlackout(ctx);
-  let out = 0, dimming = false;
+  // And whether it was in the last picture. A phone can stop for a moment on its way to
+  // the full screen, and nobody should jump for that.
+  let out = 0, dimming = false, here = false;
   let groove = 0, last = 0, fell = -1e6;
   /** The bass is back, and the roof lets go of some snow. */
   function hit(force: number) {
@@ -430,28 +431,33 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
   // he is on his way out of.
   let taken = 0, pace = 0, melted: [Painting, number] | undefined, melt = 0, shown: [Painting, number] | undefined;
   /** Hand to the headphones, down to the deck and up with the record. Back again when
-      the song starts, a good deal faster. */
+      the song starts, a good deal faster. All three films begin and end in one pose, and
+      only there does he go from one to another: anywhere else we would see two of him. */
   function take(dt: number, beat: number | null, waits: boolean) {
     const up = waits && !!pick;
-    if (!up && !taken) return false;
+    if (!up && !taken) {
+      pace = 0;
+      return false;
+    }
     if (!taken) {
-      // His arm is in the air. Down with it first.
-      if (lively && place > 1.4 && place < 6.4) {
-        place += (place < 3.4 ? -3.5 : 3.5) * dt;
+      // First he finishes what he is doing, the shortest way.
+      const back = place < round / 2, left = back ? place : round - place;
+      pace += (Math.min(5.5, 1.2 + left * 5) - pace) * (1 - Math.exp(-dt * 9));
+      if (left > pace * dt) {
+        place += (back ? -pace : pace) * dt;
         return true;
       }
-      [melted, melt, taken, pace] = [shown, 1, 1, 0];
+      [melted, melt, taken, place, pace] = [shown, 1, 1, 0, 6];
     }
     pace += ((up ? 27 : -54) - pace) * (1 - Math.exp(-dt * 7));
     taken = Math.min(top, taken + pace * dt);
     if (taken > 1) return true;
-    // The record is on, and he is back in the song.
-    [melted, melt, taken, lively] = [shown, 1, up ? 1 : 0, false];
-    place = beat === null ? 0 : ((beat - counted(beat) - .04) % round + round) % round;
+    // The record is on, and he finds his way into the beat from there.
+    [melted, melt, taken, place, pace, lively] = [shown, 1, up ? 1 : 0, 0, 0, false];
     return true;
   }
   function follow(dt: number, beat: number | null, waits: boolean) {
-    melt = Math.max(0, melt - dt / .3);
+    melt = Math.max(0, melt - dt / .2);
     if (!dj) return;
     if (!take(dt, beat, waits)) perform(dt, beat);
     turn(dt, beat);
@@ -881,13 +887,14 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     if (!hut && !rough) return;
     const now = performance.now(), dt = Math.min(.05, (now - last) / 1000), { beat, thump } = music;
     // Out over a second. On again faster, but not all at once.
-    if (still() || now - last > 500) {
+    if (still() || !here) {
       out = quiet ? 1 : 0;
       taken = quiet && pick ? top : 0;
     }
     else out = Math.max(0, Math.min(1, out + dt / (quiet ? 1.1 : -1.25)));
     dimming = out !== (quiet ? 1 : 0) || (quiet ? !!pick && taken < top : taken > 0);
     last = now;
+    here = true;
     if (arriving()) groove = 0;
     groove += ((beat === null ? 0 : 1) - groove) * (1 - Math.exp(-dt * 5));
     vigor += (music.energy - vigor) * (1 - Math.exp(-dt * 1.6));
@@ -953,6 +960,8 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     get ready() { return before || (!!hut && !!table && !!(dj || stood)); },
     /** The paintings came, but not enough of them for anyone to play. */
     get closed() { return settled && !(hut && table && (dj || stood)); },
+    /** The hut is out of the picture. */
+    leave() { here = false; },
     get stands() { return !!(hut || rough); },
     /** The hut as it is painted right now. */
     get painting() { return hut; },

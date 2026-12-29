@@ -402,7 +402,11 @@ export async function start() {
   turn.ariaLabel = turn.dataset[following()]!;
   // It takes a graphics card, so without one there is nothing to turn.
   let turns = light.able();
-  function turnTo(hour: Hour) {
+  // The old picture lies over the new one meanwhile. With the DJ on the move under it, it
+  // must be short, or there are two of him.
+  let brisk = false;
+  function turnTo(hour: Hour, soon = false) {
+    brisk = soon;
     if (!reduce.matches) {
       earlier.width = canvas.width;
       earlier.height = canvas.height;
@@ -426,11 +430,11 @@ export async function start() {
       if (!tv.only) scrollTo({ top: length, behavior: 'instant' });
       // The lasers need the dark, so it is evening for as long as it lasts.
       daylight = turns && light.hour === 'day';
-      if (daylight) turnTo('evening');
+      if (daylight) turnTo('evening', true);
     },
     leave() {
       scrollTo({ top: length, behavior: 'instant' });
-      if (daylight) turnTo('day');
+      if (daylight) turnTo('day', true);
       daylight = false;
     },
   });
@@ -857,6 +861,7 @@ export async function start() {
       face.load();
     }
     atHut = trip > .1;
+    if (!atHut) afterski.leave();
     // Not for those who stay at the desk, and in good time for the rest.
     if (still ? p > .3 : scrolled > 1.2) afterski.load();
     chairShown = signed = false;
@@ -1060,7 +1065,7 @@ export async function start() {
       Math.abs(mouseX - dx) + Math.abs(mouseY - dy) > .005;
     if (Math.abs(goal - position) <= .0001) position = goal;
     // Scrolling away from the picture that is fading out hurries it along.
-    if (fading) fading = Math.max(0, fading - Math.min(50, elapsed) / (position === before ? 1500 : 250));
+    if (fading) fading = Math.max(0, fading - Math.min(50, elapsed) / (position !== before ? 250 : brisk ? 350 : 1500));
     paint(position);
     const seated = atDesk && !film.open;
     if (moving || fading || (atHut && afterski.arriving) || (outing > 0 && (freerider.arriving || face.arriving)) || ((seated || atHut) && box.moving)) request();
