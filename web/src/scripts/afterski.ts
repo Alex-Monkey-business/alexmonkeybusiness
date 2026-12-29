@@ -33,16 +33,12 @@ const records = [178, 593];
 // and end in the same pose, so that is where one takes over from the other.
 const round = 10;
 
-// Two stacks of speakers, from the middle of the doorstep. Where there is room they
-// stand in the snow at either end of the hut. Otherwise they stand inside, either side
-// of him, down behind the counter. `woofers` are the cones in one stack: where, and how
-// far out from the middle. The painting is twice as large, with a cone beside the stack.
+// Two stacks of speakers in the snow at either end of the hut, from the middle of the
+// doorstep. `woofers` are the cones in one: where, and how far out from the middle. The
+// painting is twice as large, with a cone beside the stack. On a narrow screen they stand
+// in front of its corners, or they would hardly be seen.
 const stack = { width: 190, height: 350, cone: 130, middle: 81, foot: 346, woofers: [[81, 262, 59], [81, 121, 41.5]] };
-const stacks = {
-  // As far out as this, and no nearer the dancers than `near`.
-  out: [{ x: -640, near: -560, y: 40, size: .94, flip: 1 }, { x: 735, near: 685, y: 36, size: .94, flip: -1 }],
-  inside: [{ x: -18, y: -71, size: .76, flip: 1 }, { x: 248, y: -71, size: .76, flip: -1 }],
-};
+const stacks = [{ x: -640, narrow: -410, y: 34, size: .94, flip: 1 }, { x: 790, narrow: 640, y: 30, size: .94, flip: -1 }];
 
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const smooth = (n: number) => { n = clamp(n); return n * n * (3 - 2 * n); };
@@ -103,6 +99,10 @@ interface Music {
   /** The bass right now, and how much has been going on lately. Both 0 to 1. */
   thump: number; energy: number;
 }
+
+/** What stands a little in front of the hut: how much larger it is for that, how much
+    further down it stands, and where the middle of the screen is, from the doorstep. */
+interface Nearer { scale: number; down: number; middle: number }
 
 /** How much bass there is in `long` beats of the song. */
 function heavy(from: number, long: number) {
@@ -459,9 +459,11 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
   }
 
   /** Their weight in the snow. */
-  function ground(x: number, y: number, flip: number) {
+  function ground({ x, y, size, flip }: typeof stacks[number]) {
     ctx.save();
-    ctx.translate(x + 14 * flip, y - 3);
+    ctx.translate(x, y);
+    ctx.scale(size, size);
+    ctx.translate(14 * flip, -3);
     ctx.scale(1, .13);
     const shade = ctx.createRadialGradient(0, 0, 40, 0, 0, 128);
     shade.addColorStop(0, `rgba(${dark ? '14, 20, 74' : '52, 62, 138'}, .62)`);
@@ -471,7 +473,7 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     ctx.restore();
   }
   /** A stack of speakers. The cones go out and in with the bass, as they do. */
-  function plays({ x, y, size, flip }: typeof stacks.inside[number], thump: number) {
+  function plays({ x, y, size, flip }: typeof stacks[number], thump: number) {
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(size * flip, size);
@@ -734,7 +736,7 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
 
   const arriving = () => !still() && performance.now() - Math.max(roughed, ...came) < 600;
   /** The whole party, standing at `x`, `y`. */
-  function draw(x: number, y: number, scale: number, music: Music, narrow: boolean) {
+  function draw(x: number, y: number, scale: number, music: Music, narrow: boolean, nearer: Nearer) {
     if (stale) void prepare();
     if (!hut && !rough) return;
     const now = performance.now(), dt = Math.min(.05, (now - last) / 1000), { beat, thump } = music;
@@ -761,17 +763,6 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     if (hut) ctx.drawImage(hut, 0, 0);
     ctx.globalAlpha = 1;
     if (hut) lamps(still() ? 0 : thump);
-    // Is there room for them in the snow?
-    const { a, e } = ctx.getTransform(), [left, right] = [0, ctx.canvas.width].map(edge => (edge - e) / a - step[0]);
-    const roomy = left + 86 < stacks.out[0].near && right - 86 > stacks.out[1].near;
-    if (speakers && hut && !roomy) {
-      ctx.save();
-      ctx.clip(hatch);
-      ctx.globalAlpha = seen(plugged);
-      ctx.translate(step[0], step[1]);
-      for (const one of stacks.inside) plays(one, thump);
-      ctx.restore();
-    }
     ctx.globalAlpha = seen(Math.max(came[1], came[2]));
     if (table && (dj || stood)) host(narrow);
     ctx.globalAlpha = 1;
@@ -790,12 +781,15 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     ctx.fillStyle = spill;
     ctx.fillRect(-430, 0, 860, 430);
     ctx.restore();
-    if (speakers && hut && roomy) {
+    if (speakers && hut) {
+      // Nearer to us than the hut, so they are out of the picture when we are all the way in.
+      const { a, e } = ctx.getTransform(), k = nearer.scale;
       ctx.globalAlpha = seen(plugged);
-      for (const one of stacks.out) {
-        const x = one.flip > 0 ? Math.max(one.x, left + 86) : Math.min(one.x, right - 86);
-        ground(x, one.y, one.flip);
-        plays({ ...one, x }, thump);
+      for (const one of stacks) {
+        const at = { ...one, x: nearer.middle + ((narrow ? one.narrow : one.x) - nearer.middle) * k, y: one.y * k + nearer.down, size: one.size * k };
+        if (e + (at.x + 130 * k) * a < 0 || e + (at.x - 130 * k) * a > ctx.canvas.width) continue;
+        ground(at);
+        plays(at, thump);
       }
     }
     ctx.globalAlpha = seen(came[3]);

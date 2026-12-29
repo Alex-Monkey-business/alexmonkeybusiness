@@ -55,7 +55,7 @@ type Puppet = (pose: Pose, x: number, y: number, size: number) => void;
 export function createFlip(ctx: CanvasRenderingContext2D, ready: () => void, puppet: () => Puppet) {
   const morph = createMorph(wide), ways = new Image();
   let warm: Painting | undefined;
-  const sheet = createLate(ctx, () => { hand(); ready(); }, 'backflip', 'airborne', 8);
+  const sheet = createLate(ctx, () => { hand(); ready(); }, 'backflip', 'airborne', 9);
   /** Over to the graphics card before he jumps, and again if a phone took it away. */
   function hand() {
     const painting = sheet.painting;
@@ -113,8 +113,8 @@ export function createFlip(ctx: CanvasRenderingContext2D, ready: () => void, pup
       const plank = (give: number, face: number) => {
         const [left, top, w, h] = board, steps = 32;
         for (let i = 0; i < steps; i++) {
-          const s = (i + .5) / steps * 2 - 1, end = Math.max(0, Math.abs(s) - .6) / .4, x = 18 + s * 283;
-          const high = 38 * end * end + give * 70 * s * s, steep = (190 * end * Math.sign(s) + give * 140 * s) / 283;
+          const s = (i + .5) / steps * 2 - 1, end = Math.max(0, Math.abs(s) - .35) / .65, tip = s < 0 ? 26 : 14, x = 18 + s * 283;
+          const high = tip * end * end + give * 32 * s * s, steep = (3.08 * tip * end * Math.sign(s) + give * 64 * s) / 283;
           ctx.save();
           // Each piece leans the way the ski does there, so they make one line.
           ctx.transform(1, sole[1] - steep, 0, 1, x, sole[0] + sole[1] * (x - 38) - high + h * face * .16);
