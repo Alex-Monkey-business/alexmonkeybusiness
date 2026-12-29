@@ -10,7 +10,8 @@ export const bulbs = [[414, 473], [559, 456], [718, 440], [848, 424], [947, 399]
 export type Hour = 'day' | 'evening' | 'night';
 type Stops = [number, string][];
 export type Kind = keyof typeof kinds;
-const kinds = { mountain: 0, face: .05, ridge: .25, trees: 1, desk: 2, fingers: 3, skis: 4, rider: 4.7, figure: 5, hut: 5.2, crowd: 5.3, host: 5.4, box: 6, paper: 7 };
+// Whoever turns over in the air has no side that is always up, so no edge of light: 5.5.
+const kinds = { mountain: 0, face: .05, ridge: .25, trees: 1, desk: 2, fingers: 3, skis: 4, rider: 4.7, figure: 5, hut: 5.2, crowd: 5.3, host: 5.4, airborne: 5.5, box: 6, paper: 7 };
 
 interface Mood {
   sky: Stops; ground: Stops; lit: Stops; shade: Stops; branch: Stops; glow: Stops;

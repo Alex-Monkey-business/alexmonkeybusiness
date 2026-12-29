@@ -2,7 +2,8 @@ import { createAfterski, target } from './afterski';
 import { coffeeSteam } from './coffeeSteam';
 import { banner, createAir } from './air';
 import { createBoombox } from './boombox';
-import { createBackflip, give, impact, land, move, sink, stance } from './backflip';
+import { createBackflip } from './backflip';
+import { createFlip, give, impact, land, move, sink } from './flip';
 import { createDrop } from './drop';
 import { createLight, type Hour, type Kind } from './light';
 import { createPowder, forget, prepare, sequence } from './powder';
@@ -317,6 +318,8 @@ export async function start() {
   let atDesk = false, atHut = false;
   let first: ReturnType<typeof createRider>;
   let second: ReturnType<typeof createBackflip> | undefined;
+  // Cut and jointed, until the painted one is here.
+  const flipper = createFlip(ctx, request, () => second ??= createBackflip(ctx, plain[6], plain[1], light.dusk));
   const powder = createPowder(ctx), freerider = createFreerider(ctx, request), face = createLate(ctx, request, 'summit-near', 'face');
 
   // Turning the light fades from what was on the screen a moment ago.
@@ -380,6 +383,7 @@ export async function start() {
     first = createRider(ctx, skier, lining => light.on(lining, 'figure'));
     second = undefined;
     if (lit !== light.hour) {
+      flipper.relight(light.on);
       freerider.relight(light.on);
       face.relight(light.on);
     }
@@ -459,7 +463,7 @@ export async function start() {
   /** His height in the picture. Most of the fall is the camera's: it comes
       down with him, so the snow rises to meet him along his own line. */
   function height(u: number) {
-    const size = reach(), top = landing()[1] - size * (stance(move(1)) + .33);
+    const size = reach(), top = landing()[1] - size * (flipper.stance(move(1)) + .33);
     return top + (h * .74 - top) * Math.max(0, 1 - u) ** 2.2 + size * .2 * ease(.6, 1.4, u);
   }
 
@@ -469,7 +473,7 @@ export async function start() {
     const left = 1 - u, dip = .32;
     const above = left > 0 ? impact * left - mix(2.75, 1, clamp(h / w - 1)) * left * left
       : -impact * dip / 3 * (1 - (1 - Math.min(1, -left / dip)) ** 3);
-    return height(u) + reach() * (stance(move(1)) + above);
+    return height(u) + reach() * (flipper.stance(move(1)) + above);
   }
 
   /** Where the camera looks. It follows the first skier out to the right,
@@ -506,8 +510,7 @@ export async function start() {
   function flip(u: number) {
     const size = reach(), x = pass(u);
     shadow(x, floor(u), .5 - .1 * u, .3 * ease(.6, 1, u));
-    second ??= createBackflip(ctx, plain[6], plain[1], light.dusk);
-    second(move(u), x, height(u), size * mix(.88, 1, u));
+    flipper.draw(move(u), x, height(u), size * mix(.88, 1, u));
   }
 
   // Two grooves pressed into the painted snow, in the colours of the tracks
@@ -565,7 +568,6 @@ export async function start() {
       const e = q * runOut / flight, size = reach() * (1 + .12 * e + 2 * e * e);
       const [x, y, slope] = line(q), deep = sink(e);
       const pose = land(e, slope * 180 / Math.PI);
-      second ??= createBackflip(ctx, plain[6], plain[1], light.dusk);
       if (e < .06) shadow(x, y, .4, .3 * (1 - e / .06));
       ctx.save();
       ctx.save();
@@ -576,7 +578,7 @@ export async function start() {
       ctx.rect(-w * 2, -h * 3, w * 4, h * 3);
       ctx.restore();
       ctx.clip();
-      second(pose, x, y + size * (deep - stance(pose)), size);
+      flipper.draw(pose, x, y + size * (deep - flipper.stance(pose)), size, give(e));
       ctx.restore();
       ctx.save();
       ctx.translate(x, y);
@@ -1024,6 +1026,7 @@ export async function start() {
   relight(light.hour);
   loaded = true;
   request();
-  // The hut and the three in it, once the opening has all it needs.
+  // His jump, and the hut with the three in it, once the opening has all it needs.
+  flipper.load();
   setTimeout(() => afterski.early(), 300);
 }
