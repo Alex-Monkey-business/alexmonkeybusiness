@@ -6,34 +6,48 @@ import type { Painting } from './warp';
 const vertex = `#version 300 es
 in vec2 at; out vec2 to; uniform vec4 box;
 void main() { to = box.xy + at * box.zw; gl_Position = vec4(at.x * 2. - 1., 1. - at.y * 2., 0, 1); }`;
-// `ways` has a field for each pair, there and back, `across` pairs to a row.
+// `ways` has a field for each pair, there and back, `across` pairs to a row, and in its
+// blue where his leg and ski are. The far leg is the near one once more behind him, held
+// at the hip and moved by itself.
 const fragment = `#version 300 es
 precision highp float;
 uniform sampler2D sheet, ways; uniform vec4 one, two; uniform vec2 from, after, size, wide; uniform float pair, across, t;
+uniform vec4 leg; uniform vec2 hip;
 in vec2 to; out vec4 color;
 const vec2 field = vec2(124., 90.);
-vec2 way(vec2 p, float back) {
+vec3 look(vec2 p, float back) {
   vec2 cell = vec2(mod(pair, across) * 2. + back, floor(pair / across));
   vec2 q = (cell * field + clamp(p / 10., vec2(.5), field - .5)) / wide;
-  return (texture(ways, q).xy * 255. - 127.5) / 127.5 * 80.;
+  return texture(ways, q).xyz;
 }
-vec4 piece(vec4 cell, vec2 corner, float back, float k) {
+vec2 way(vec2 p, float back) { return (look(p, back).xy * 255. - 127.5) / 127.5 * 80.; }
+vec4 piece(vec2 to, vec4 cell, vec2 corner, float back, float k, bool only) {
   vec2 p = to;
   for (int i = 0; i < 2; i++) p = to - k * way(p, back);
   vec2 q = p - corner;
   // Taken from the whole sheet, so the size is told by hand, and never from a neighbour.
   vec2 inside = step(vec2(0), q) * step(q, cell.zw);
-  return texture(sheet, (cell.xy + clamp(q, vec2(1), cell.zw - 1.)) / size) * inside.x * inside.y;
+  vec4 found = texture(sheet, (cell.xy + clamp(q, vec2(1), cell.zw - 1.)) / size) * inside.x * inside.y;
+  return only ? found * smoothstep(.3, .7, look(p, back).z) : found;
 }
-void main() {
+vec4 him(vec2 to, bool only) {
   // Mostly one of them is enough.
   float m = smoothstep(.38, .62, t);
-  if (m <= 0.) color = piece(one, from, 0., t);
-  else if (m >= 1.) color = piece(two, after, 1., 1. - t);
-  else color = mix(piece(one, from, 0., t), piece(two, after, 1., 1. - t), m);
+  if (m <= 0.) return piece(to, one, from, 0., t, only);
+  if (m >= 1.) return piece(to, two, after, 1., 1. - t, only);
+  return mix(piece(to, one, from, 0., t, only), piece(to, two, after, 1., 1. - t, only), m);
+}
+void main() {
+  color = him(to, false);
+  if (color.a > .99 || to.y < hip.y - 30.) return;
+  vec4 far = him(hip + mat2(leg) * (to - hip), true);
+  // It is in his shade.
+  color += vec4(far.rgb * vec3(.72, .72, .78), far.a) * (1. - color.a);
 }`;
 
 export type Cell = number[];
+/** Two by two, column by column: from the far leg back to the near one, round the hip. */
+export type Leg = [number, number, number, number];
 
 export function createMorph(wide: number) {
   let canvas = document.createElement('canvas'), gl: WebGL2RenderingContext | null = null, ready = false, high = 0;
@@ -117,12 +131,12 @@ export function createMorph(wide: number) {
 
   /** `t` of the way from picture `one` to `two`, the pair `k`, `scale` pixels to one of
       the sheet's. Gives the canvas and where its corner belongs. */
-  function between(k: number, one: Cell, two: Cell, t: number, scale: number) {
+  function between(k: number, one: Cell, two: Cell, t: number, scale: number, leg: Leg, hip: [number, number]) {
     if (!gl || gl.isContextLost()) return;
-    const left = Math.min(one[4], two[4]) - 6, top = Math.min(one[5], two[5]) - 6;
+    const left = Math.min(one[4], two[4]) - 104, top = Math.min(one[5], two[5]) - 6;
     const width = Math.max(one[4] + one[2], two[4] + two[2]) + 6 - left, height = Math.max(one[5] + one[3], two[5] + two[3]) + 6 - top;
     // One canvas big enough for all of them: a new size each time would be slow.
-    const w = Math.ceil(900 * scale), h = Math.ceil(620 * scale);
+    const w = Math.ceil(980 * scale), h = Math.ceil(620 * scale);
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
@@ -137,6 +151,8 @@ export function createMorph(wide: number) {
     gl.uniform4f(place('two'), two[0], two[1], two[2], two[3]);
     gl.uniform2f(place('from'), one[4] + x, one[5] + y);
     gl.uniform2f(place('after'), two[4] + x, two[5] + y);
+    gl.uniform4f(place('leg'), ...leg);
+    gl.uniform2f(place('hip'), hip[0] + x, hip[1] + y);
     gl.uniform1f(place('pair'), k);
     gl.uniform1f(place('t'), t);
     gl.clear(gl.COLOR_BUFFER_BIT);
