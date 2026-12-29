@@ -1,4 +1,4 @@
-import { createAfterski, target } from './afterski';
+import { createAfterski, deck, target } from './afterski';
 import { coffeeSteam } from './coffeeSteam';
 import { banner, createAir } from './air';
 import { createBoombox } from './boombox';
@@ -10,6 +10,7 @@ import { createPowder, forget, prepare, sequence } from './powder';
 import { createRave } from './rave';
 import { board, createSignpost } from './signpost';
 import { createRider } from './rider';
+import { createShow, shot } from './show';
 import { createLate } from './late';
 import { flying } from './lull';
 import edge from '../data/crest.json';
@@ -192,7 +193,7 @@ export async function start() {
     ctx.translate(-864, -156);
     if (peakX + (backdrop.width - 864) * scale < w * 1.1) {
       // Looking past the edge of the painting: the range runs on. It is the
-      // same peaks turned round, drawn out and falling away so it won't show.
+      // same peaks turned round, drawn out and falling away so it won't tv.
       ctx.save();
       ctx.translate(backdrop.width - 1, 0);
       ctx.transform(-1.7, -.2, 0, 1, 0, 0);
@@ -348,7 +349,7 @@ export async function start() {
       inside.drawImage(light.on(plain[0], 'ridge'), 0, 0);
     }
     // Down by the hut the wood stands on open snow, where the straight edge
-    // under the painting would show. There it melts into the snow instead.
+    // under the painting would tv. There it melts into the snow instead.
     const melt = grove.getContext('2d')!, under = 708;
     melt.globalCompositeOperation = 'source-over';
     melt.clearRect(0, 0, grove.width, grove.height);
@@ -402,19 +403,41 @@ export async function start() {
   turn.ariaLabel = turn.dataset[following()]!;
   // It takes a graphics card, so without one there is nothing to turn.
   let turns = light.able();
-  turn.addEventListener('click', () => {
+  function turnTo(hour: Hour) {
     if (!reduce.matches) {
       earlier.width = canvas.width;
       earlier.height = canvas.height;
       earlier.getContext('2d')!.drawImage(canvas, 0, 0);
       fading = 1;
     }
-    relight(following());
+    relight(hour);
     // The card can also go away along the way.
     turns = light.able();
     turn.ariaLabel = turn.dataset[following()]!;
     request();
+  }
+  turn.addEventListener('click', () => turnTo(following()));
+
+  // The hut fills the whole screen, for a television. The record player is the way in.
+  let raised = 0, lifting = false, daylight = false;
+  const tv = createShow({
+    request, box,
+    enter() {
+      if (!tv.only) scrollTo({ top: length, behavior: 'instant' });
+      // The lasers need the dark, so it is evening for as long as it lasts.
+      daylight = turns && light.hour === 'day';
+      if (daylight) turnTo('evening');
+    },
+    leave() {
+      scrollTo({ top: length, behavior: 'instant' });
+      if (daylight) turnTo('day');
+      daylight = false;
+    },
   });
+  tv.button.addEventListener('pointerenter', event => { lifting = event.pointerType === 'mouse'; request(); });
+  tv.button.addEventListener('pointerleave', () => { lifting = false; request(); });
+  tv.button.addEventListener('focus', () => { lifting = tv.button.matches(':focus-visible'); request(); });
+  tv.button.addEventListener('blur', () => { lifting = false; request(); });
 
   function jump(u: number) {
     // Project one constant-speed pass and a gravity arc through the same
@@ -747,12 +770,12 @@ export async function start() {
     // On an upright screen the summit stays clear of the ridge of the roof.
     // The last bit we go right up to them.
     const up = 1 + (portrait ? .26 : .36) * ease(.5, 1, v);
-    const full = up * (portrait ? Math.min(w / 780, h * .47 / 705) : Math.min(w * .78 / 1536, h * .62 / 705));
+    const full = up * mix(1, shot(tv.time, portrait), tv.near) * (portrait ? Math.min(w / 780, h * .47 / 705) : Math.min(w * .78 / 1536, h * .62 / 705));
     peakY = h * mix(.21, portrait ? Math.max(.1, Math.min(.2, .61 - 705 * full / h)) : .13, near);
     const zoom = mix(1.64, 1.8, near) * closer();
     follow(zoom);
     summit(peakX, peakY, zoom);
-    const horizon = mix(1, .655, ease(0, .5, v));
+    const horizon = mix(1, .655, ease(0, .5, v)) - (portrait ? 0 : .03 * tv.near);
     // His tracks slide out of the way of the dancers.
     snow(h * horizon, -span * mix(.1, .34, near), 1.7 + near * .4);
     // The hut stands in the gap between the trees, a long way off at first.
@@ -780,13 +803,18 @@ export async function start() {
     woods(w * .5 - dx * 4, under, back);
     rave.trees(w * .5 - dx * 4 - back * .52, under - back * .97 / 3, back);
     const nearer = depth / (depth - .5);
-    afterski.draw(hutX, hutY, unit, box, portrait, { scale: nearer, down: h * (portrait ? .155 : .2) / full * (nearer - 1), middle: portrait ? 115 : 60 });
+    afterski.draw(hutX, hutY, unit, box, portrait, { scale: nearer, down: h * (portrait ? .155 : .2) / full * (nearer - 1), middle: portrait ? 115 : 60 }, raised);
     rave.rim(afterski.painting);
     party.style.transform = `translate(${hutX + target.x * unit}px,${hutY + target.y * unit}px) translate(-50%, -50%)`;
     // On the wall under the counter, in front of him.
     hint.style.transform = `translate(${hutX + target.x * unit}px,${hutY - 122 * unit}px) translate(-50%, -50%)`;
     party.style.width = Math.max(44, target.width * unit) + 'px';
     party.style.height = Math.max(44, target.height * unit) + 'px';
+    if (!tv.on) {
+      tv.button.style.transform = `translate(${hutX + deck.x * unit}px,${hutY + deck.y * unit}px) translate(-50%, -50%)`;
+      tv.button.style.width = deck.width * unit + 'px';
+      tv.button.style.height = Math.max(44, deck.height * unit) + 'px';
+    }
     for (let row = 3; row >= 0; row--) {
       const z = 1.1 + row * .95 - near * 4.4;
       if (z < .1 || z > depth) continue;
@@ -826,7 +854,7 @@ export async function start() {
     dip = (portrait ? .22 : .3) * ease(-.1, .7, outing) + (portrait ? .2 : .22) * ease(1.35, 2.05, outing);
     flying(!still && scrolled > takeOff - .4 && scrolled < touchDown + .3);
     // As soon as somebody is on the way, to be done before the jumps.
-    if (!still && scrolled > .3) {
+    if (!still && scrolled > .3 && !tv.only) {
       freerider.load();
       face.load();
     }
@@ -850,6 +878,9 @@ export async function start() {
     party.hidden = afterski.closed;
     party.style.pointerEvents = trip > .6 && afterski.ready ? 'auto' : 'none';
     party.style.opacity = trip > .25 ? '1' : '0';
+    tv.button.hidden = party.hidden && !tv.on;
+    tv.button.style.pointerEvents = tv.on ? 'auto' : party.style.pointerEvents;
+    tv.button.style.opacity = tv.on ? '1' : party.style.opacity;
     if (intro < 1) {
       const { x, y, unit } = office(intro);
       if (atDesk) {
@@ -1002,10 +1033,10 @@ export async function start() {
       return;
     }
     onward(Math.min(.05, (now - last) / 1000));
-    const goal = trek && trek.part !== 'clear' ? position : clamp(scrollY / length);
+    const goal = tv.on ? 1 : trek && trek.part !== 'clear' ? position : clamp(scrollY / length);
     // A touch scroll already includes the browser's momentum. Filtering it
     // again causes the scene to drift after stopping or reversing a swipe.
-    const blend = reduce.matches || touch.matches ? 1 : 1 - Math.exp(-Math.min(50, now - last) / 80);
+    const blend = reduce.matches || (touch.matches && !tv.on) ? 1 : 1 - Math.exp(-Math.min(50, now - last) / 80);
     const elapsed = now - last, before = position;
     if (slow > 20) breath = Math.max(0, breath - Math.min(100, elapsed) / 1500);
     else if (loaded && (idle || (box.beat !== null && position === goal))) slow = elapsed > (idle && pause > 30 ? 90 : 60) ? slow + 1 : Math.max(0, slow - 1);
@@ -1021,9 +1052,13 @@ export async function start() {
       swing += (push - 7.2 * sway - 1.15 * swing) * step;
       sway += swing * step;
     }
+    // The light turns first, and then the camera moves, or we would see everything twice.
+    const showing = tv.step(fading ? 0 : Math.min(.05, elapsed / 1000), reduce.matches);
+    const raise = lifting && !tv.on ? 1 : 0;
+    raised = Math.abs(raise - raised) < .01 ? raise : mix(raised, raise, 1 - Math.exp(-Math.min(50, elapsed) / 90));
     const point = pointed && signed ? 1 : 0;
     nudge = Math.abs(point - nudge) < .01 ? point : mix(nudge, point, 1 - Math.exp(-Math.min(50, elapsed) / 70));
-    const moving = !!trek || nudge !== point || (signed && post.arriving) || Math.abs(goal - position) > .0001 || Math.abs(sway) + Math.abs(swing) > .0012 ||
+    const moving = !!trek || showing || raised !== raise || nudge !== point || (signed && post.arriving) || Math.abs(goal - position) > .0001 || Math.abs(sway) + Math.abs(swing) > .0012 ||
       Math.abs(mouseX - dx) + Math.abs(mouseY - dy) > .005;
     if (Math.abs(goal - position) <= .0001) position = goal;
     // Scrolling away from the picture that is fading out hurries it along.
@@ -1048,12 +1083,13 @@ export async function start() {
     w = canvas.clientWidth;
     h = canvas.clientHeight;
     const before = length;
-    length = Math.max(1, main.offsetHeight - controls.clientHeight);
+    // The show on its own has nothing to scroll, but is as far down the page.
+    length = tv.only ? 14.37 * stage.clientHeight : Math.max(1, main.offsetHeight - controls.clientHeight);
     const turned = w !== wide || Math.abs(length - before) > 2;
     wide = w;
     // The page is as many windows long. In another window, or a phone on its
     // side, stay at the same place in it. An address bar leaves it as it is.
-    if (turned && loaded && Math.abs(clamp(scrollY / length) - position) > .01) scrollTo({ top: position * length, behavior: 'instant' });
+    if (turned && loaded && !tv.only && Math.abs(clamp(scrollY / length) - position) > .01) scrollTo({ top: position * length, behavior: 'instant' });
     if (!changed) {
       request();
       return;
@@ -1064,7 +1100,7 @@ export async function start() {
     canvas.width = Math.round(w * ratio);
     canvas.height = Math.round(h * ratio);
     air.resize(w, h);
-    position = clamp(scrollY / length);
+    position = tv.on ? 1 : clamp(scrollY / length);
     paint(position);
   }
   // A phone empties the graphics card while you are in another app, and every
@@ -1099,8 +1135,8 @@ export async function start() {
   addEventListener('scroll', request, { passive: true });
   // Tabbing to the link down there takes you to where it is.
   // A click on him takes you nowhere: you can see him already.
-  for (const place of [footer, party]) place.addEventListener('focusin', () => {
-    if (place === party && !party.matches(':focus-visible')) return;
+  for (const place of [footer, party, tv.button]) place.addEventListener('focusin', () => {
+    if (tv.on || (place !== footer && !place.matches(':focus-visible'))) return;
     if (scrollY < length - 2) scrollTo({ top: length, behavior: 'instant' });
   });
   film.addEventListener('toggle', request);
@@ -1128,6 +1164,7 @@ export async function start() {
   relight(light.hour);
   loaded = true;
   request();
+  if (tv.only) return;
   // His jump, and the hut with the three in it, once the opening has all it needs.
   flipper.load();
   void post.load(document.documentElement.lang === 'en');

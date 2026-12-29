@@ -5,18 +5,22 @@ import titleFont from '@fontsource-variable/archivo/files/archivo-latin-standard
 import BoomBox from '../BoomBox.astro';
 import SignPost from '../SignPost.astro';
 import DjButton from '../DjButton.astro';
+import ShowButton from '../ShowButton.astro';
 import LightSwitch from '../LightSwitch.astro';
 import DeskDetails from '../DeskDetails.astro';
 import SkiFilm from '../SkiFilm.astro';
 import { HTML_LANG, LANGS, langFromUrl, path } from '../../i18n';
 
+interface Props { show?: boolean }
+/** Only the DJ and the hut, to have on a television. */
+const { show = false } = Astro.props;
 const lang = langFromUrl(Astro.url);
 const english = lang === 'en';
 const title = 'Alex Monkey Business';
 const description = english
   ? 'A mountain, an old computer and a powder alert. Scroll in.'
   : 'Et fjell, en gammel datamaskin og et pudder-varsel. Scroll inn.';
-const canonical = new URL(path(lang, '/'), Astro.site).href;
+const canonical = new URL(path(lang, show ? '/dj/' : '/'), Astro.site).href;
 const card = new URL('/brand/social-card-fri.jpg?v=2', Astro.site).href;
 ---
 <!doctype html>
@@ -26,8 +30,9 @@ const card = new URL('/brand/social-card-fri.jpg?v=2', Astro.site).href;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
-    {LANGS.map(l => <link rel="alternate" hreflang={HTML_LANG[l]} href={new URL(path(l, '/'), Astro.site).href} />)}
-    <link rel="alternate" hreflang="x-default" href={Astro.site?.href} />
+    {show && <meta name="robots" content="noindex" />}
+    {!show && LANGS.map(l => <link rel="alternate" hreflang={HTML_LANG[l]} href={new URL(path(l, '/'), Astro.site).href} />)}
+    {!show && <link rel="alternate" hreflang="x-default" href={Astro.site?.href} />}
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -50,15 +55,15 @@ const card = new URL('/brand/social-card-fri.jpg?v=2', Astro.site).href;
     )}
     <title>{title}</title>
     <!-- Before the first paint, so the page never opens in the wrong light. -->
-    <script is:inline>
+    <script is:inline define:vars={{ show }}>
       {
         const hour = new Date().getHours();
-        document.documentElement.dataset.light = hour >= 21 || hour < 6 ? 'night' : hour >= 16 ? 'evening' : 'day';
+        document.documentElement.dataset.light = hour >= 21 || hour < 6 ? 'night' : hour >= 16 || show ? 'evening' : 'day';
       }
     </script>
   </head>
   <body>
-    <main id="start" class="loading">
+    <main id="start" class:list={['loading', { show }]} data-show={show || undefined}>
       <div class="stage">
         <canvas aria-hidden="true"></canvas>
         <canvas class="air" aria-hidden="true"></canvas>
@@ -77,6 +82,7 @@ const card = new URL('/brand/social-card-fri.jpg?v=2', Astro.site).href;
         </a>
         <SignPost english={english} />
         <DjButton english={english} />
+        <ShowButton english={english} only={show} />
         <footer>
           <h2>{english
             ? 'Après-ski: a DJ plays in a log cabin in the snow, and two people dance outside it below the Matterhorn.'
@@ -212,6 +218,15 @@ const card = new URL('/brand/social-card-fri.jpg?v=2', Astro.site).href;
     .stage { background: #063598 url('/assets/fri/summit.webp') center / cover; }
   }
   main:not(.ready) :is(.cue, canvas, .back) { display: none; }
+  /* Only the painting is left. */
+  main.show .controls > :global(*:not(.to-show, .sound-hint)) { visibility: hidden !important; }
+  /* Read from the sofa. */
+  main[data-show] :global(.sound-hint) { font-size: clamp(16px, 2vw, 44px); }
+  main.show :global(.sound-hint) { pointer-events: none; }
+  :global(html.held) { overflow: hidden; }
+  /* Older televisions know only the plain units. */
+  main[data-show]:is(.loading, .ready) { height: 100vh; }
+  main[data-show] :is(.stage, canvas) { height: 100%; }
   @media (max-aspect-ratio: 1/1) {
     h1 { top: max(16svh, 81px); font-size: min(17vw, 10svh); }
     .cue { bottom: 2%; }
