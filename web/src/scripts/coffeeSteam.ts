@@ -6,12 +6,17 @@ export function coffeeSteam(canvas: HTMLCanvasElement) {
   const puff = document.createElement('canvas');
   puff.width = puff.height = 64;
   const brush = puff.getContext('2d')!;
-  const falloff = brush.createRadialGradient(32, 32, 0, 32, 32, 32);
-  falloff.addColorStop(0, '#fffcf8');
-  falloff.addColorStop(.38, 'rgba(249,249,247,.55)');
-  falloff.addColorStop(1, 'rgba(233,240,250,0)');
-  brush.fillStyle = falloff;
-  brush.fillRect(0, 0, 64, 64);
+  function mix() {
+    const falloff = brush.createRadialGradient(32, 32, 0, 32, 32, 32);
+    falloff.addColorStop(0, '#fffcf8');
+    falloff.addColorStop(.38, 'rgba(249,249,247,.55)');
+    falloff.addColorStop(1, 'rgba(233,240,250,0)');
+    brush.fillStyle = falloff;
+    brush.fillRect(0, 0, 64, 64);
+  }
+  mix();
+  // A phone may empty it while you are in another app.
+  puff.addEventListener('contextrestored', mix);
 
   const interval = 1000 / 30;
   let frame = 0, last = 0;

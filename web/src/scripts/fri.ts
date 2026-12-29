@@ -2,13 +2,16 @@ import { createAfterski, target } from './afterski';
 import { coffeeSteam } from './coffeeSteam';
 import { banner, createAir } from './air';
 import { createBoombox } from './boombox';
-import { createBackflip, give, impact, land, move, sink, stance } from './backflip';
+import { createBackflip } from './backflip';
+import { createFlip, give, impact, land, move, sink } from './flip';
 import { createDrop } from './drop';
 import { createLight, type Hour, type Kind } from './light';
-import { createPowder, prepare, sequence } from './powder';
+import { createPowder, forget, prepare, sequence } from './powder';
 import { createRave } from './rave';
+import { board, createSignpost } from './signpost';
 import { createRider } from './rider';
 import { createLate } from './late';
+import { flying } from './lull';
 import edge from '../data/crest.json';
 import { away, createFreerider, followed } from './freerider';
 import { createTyping } from './typing';
@@ -28,7 +31,9 @@ const flight = 2.8;
 const touchDown = takeOff + flight;
 const runOut = 2.4;
 // We stay by the mountain until the freerider has come down it.
-const watch = .92;
+// He takes his time: every picture of him gets this much more scroll.
+const easy = 1.4;
+const watch = .92 + away * (easy - 1);
 // He sets off when the powder in the air has thinned out.
 const wait = .25;
 // Out of the picture this many flights after touchdown, behind the powder.
@@ -103,8 +108,12 @@ export async function start() {
     noise.data[i] = noise.data[i + 1] = noise.data[i + 2] = Math.random() * 255;
     noise.data[i + 3] = 255;
   }
-  paper.putImageData(noise, 0, 0);
-  const grain = ctx.createPattern(sheet, 'repeat');
+  let grain: CanvasPattern | null;
+  function roughen() {
+    paper.putImageData(noise, 0, 0);
+    grain = ctx.createPattern(sheet, 'repeat');
+  }
+  roughen();
 
   // Keep the opening poster's paper texture outside the monitor.
   const backdrop = document.createElement('canvas');
@@ -313,6 +322,9 @@ export async function start() {
   let atDesk = false, atHut = false;
   let first: ReturnType<typeof createRider>;
   let second: ReturnType<typeof createBackflip> | undefined;
+  // Cut and jointed, until the painted one is here.
+  const flipper = createFlip(ctx, request, () => second ??= createBackflip(ctx, plain[6], plain[1], light.dusk));
+  const post = createSignpost(ctx, request), toHut = controls.querySelector<HTMLButtonElement>('.to-hut')!;
   const powder = createPowder(ctx), freerider = createFreerider(ctx, request), face = createLate(ctx, request, 'summit-near', 'face');
 
   // Turning the light fades from what was on the screen a moment ago.
@@ -376,9 +388,11 @@ export async function start() {
     first = createRider(ctx, skier, lining => light.on(lining, 'figure'));
     second = undefined;
     if (lit !== light.hour) {
+      flipper.relight(light.on);
       freerider.relight(light.on);
       face.relight(light.on);
     }
+    post.relight({ on: light.on, shadow: light.snow('#5f73cc'), wood: trees, hour: light.hour });
     lit = light.hour;
   }
   const hours: Hour[] = ['day', 'evening', 'night'];
@@ -455,8 +469,10 @@ export async function start() {
   /** His height in the picture. Most of the fall is the camera's: it comes
       down with him, so the snow rises to meet him along his own line. */
   function height(u: number) {
-    const size = reach(), top = landing()[1] - size * (stance(move(1)) + .33);
-    return top + (h * .74 - top) * Math.max(0, 1 - u) ** 2.2 + size * .2 * ease(.6, 1.4, u);
+    const size = reach(), top = landing()[1] - size * (flipper.stance(move(1)) + .33);
+    // Upside down at his full length he needs room for his skis above him.
+    const long = size * (portrait ? .04 : .15) * ease(.12, .4, u) * (1 - ease(.6, .95, u));
+    return top + long + (h * .74 - top) * Math.max(0, 1 - u) ** 2.2 + size * .2 * ease(.6, 1.4, u);
   }
 
   /** Where the snow under him is in the picture. He falls on a gravity arc
@@ -465,7 +481,7 @@ export async function start() {
     const left = 1 - u, dip = .32;
     const above = left > 0 ? impact * left - mix(2.75, 1, clamp(h / w - 1)) * left * left
       : -impact * dip / 3 * (1 - (1 - Math.min(1, -left / dip)) ** 3);
-    return height(u) + reach() * (stance(move(1)) + above);
+    return height(u) + reach() * (flipper.stance(move(1)) + above);
   }
 
   /** Where the camera looks. It follows the first skier out to the right,
@@ -502,8 +518,7 @@ export async function start() {
   function flip(u: number) {
     const size = reach(), x = pass(u);
     shadow(x, floor(u), .5 - .1 * u, .3 * ease(.6, 1, u));
-    second ??= createBackflip(ctx, plain[6], plain[1], light.dusk);
-    second(move(u), x, height(u), size * mix(.88, 1, u));
+    flipper.draw(u, move(u), x, height(u), size * mix(.88, 1, u));
   }
 
   // Two grooves pressed into the painted snow, in the colours of the tracks
@@ -551,7 +566,7 @@ export async function start() {
     ctx.restore();
   }
 
-  const veil = (q: number) => ease(.28, .49, q) * (1 - ease(.52, .86, q));
+  const veil = (q: number) => ease(.34, .485, q) * (1 - ease(.495, .7, q));
 
   /** Everything he leaves behind stays where it is in the snow. */
   function ride(q: number) {
@@ -561,7 +576,6 @@ export async function start() {
       const e = q * runOut / flight, size = reach() * (1 + .12 * e + 2 * e * e);
       const [x, y, slope] = line(q), deep = sink(e);
       const pose = land(e, slope * 180 / Math.PI);
-      second ??= createBackflip(ctx, plain[6], plain[1], light.dusk);
       if (e < .06) shadow(x, y, .4, .3 * (1 - e / .06));
       ctx.save();
       ctx.save();
@@ -572,7 +586,7 @@ export async function start() {
       ctx.rect(-w * 2, -h * 3, w * 4, h * 3);
       ctx.restore();
       ctx.clip();
-      second(pose, x, y + size * (deep - stance(pose)), size);
+      flipper.draw(1 + e, pose, x, y + size * (deep - flipper.stance(pose)), size, give(e));
       ctx.restore();
       ctx.save();
       ctx.translate(x, y);
@@ -582,6 +596,22 @@ export async function start() {
       ctx.restore();
     }
     powder.burst(q, true, w, h, line);
+  }
+
+  // The sign to the hut: how near it is, whether somebody points at it, and whether
+  // it could be pressed in this picture.
+  let pointed = false, nudge = 0, signed = false;
+  /** It stands in the snow like the trees do, `z` away, to the right of the tracks. */
+  function signpost(z: number) {
+    const s = 1 / z, unit = (portrait ? w * .45 / 1100 : h * .33 / 1240) * 1.17 * s;
+    const x = w * (.5 + (portrait ? .215 : .3) * s), y = h * (.72 + .14 * s);
+    post.draw(x, y, unit, nudge, reduce.matches);
+    const middle = x + board.x * unit;
+    signed = post.stands && !trek && middle < w && y + board.y * unit > 0;
+    if (!signed) return;
+    toHut.style.transform = `translate(${middle}px,${y + board.y * unit}px) translate(-50%, -50%) rotate(${board.lean}rad)`;
+    toHut.style.width = board.width * unit + 'px';
+    toHut.style.height = Math.max(44, board.height * unit) + 'px';
   }
 
   /** In on the mountain while he comes down it, and back out to the hut. */
@@ -647,7 +677,8 @@ export async function start() {
     const margin = (w / aperture - w) / 2;
     // Perspective along the run. A row leaves the view when even its
     // innermost trees have gone past the edges of the camera.
-    const travel = t * 3.25;
+    const travel = t * 3.25, standing = reduce.matches ? .95 : 1.74 - travel;
+    let stood = standing < .3;
     const liftScale = 1 / Math.max(.08, 1.64 - travel);
     if (travel < 1.64) {
       lift(w / 2 - span * .21 * liftScale - dx * 10,
@@ -680,11 +711,19 @@ export async function start() {
     for (let row = 3; row >= 0 && rise < 1; row--) {
       const z = .86 + row * .71 - travel;
       if (z < .054) continue;
+      // In front of the trees beside it, though they are as near.
+      if (!stood && row < 1) {
+        stood = true;
+        signpost(standing);
+      }
       const scale = 1 / z;
       const width = Math.max(w, h * 1.05) * 1.8 * scale;
       const x = w / 2 + (Math.sin(row * 2.5) * .025 - bend * .05) * span - view.right * w * 1.3 - dx * 9;
-      forest(x, h * (.703 + .14 * scale) + rise * (h * .35 + width / 3), width);
+      const floor = h * (.703 + .14 * scale) + rise * (h * .35 + width / 3);
+      forest(x, floor, width);
+      if (row === 3) post.perch(x - width * .52, floor - width * .97 / 3, width / 2172, portrait);
     }
+    if (!stood) signpost(standing);
 
     if (t > .24 && t < secondJump) jump((t - .24) / (secondJump - .24));
     if (t > secondJump && t < 1) flip((t - secondJump) / (1 - secondJump));
@@ -740,7 +779,8 @@ export async function start() {
     const back = wood * (.42 + .75 * size), under = line(size * .5) + hidden;
     woods(w * .5 - dx * 4, under, back);
     rave.trees(w * .5 - dx * 4 - back * .52, under - back * .97 / 3, back);
-    afterski.draw(hutX, hutY, unit, box, portrait);
+    const nearer = depth / (depth - .5);
+    afterski.draw(hutX, hutY, unit, box, portrait, { scale: nearer, down: h * (portrait ? .155 : .2) / full * (nearer - 1), middle: portrait ? 115 : 60 });
     rave.rim(afterski.painting);
     party.style.transform = `translate(${hutX + target.x * unit}px,${hutY + target.y * unit}px) translate(-50%, -50%)`;
     // On the wall under the counter, in front of him.
@@ -767,6 +807,9 @@ export async function start() {
   }
 
   function paint(p: number) {
+    // Every time: a canvas the phone has started over is back at its own pixels,
+    // and the picture would only fill a corner of it.
+    ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
     const still = reduce.matches;
     const scrolled = p * length / openingHeight;
     const intro = still ? (p < .32 ? 0 : 1) : clamp(scrolled / pace / .415);
@@ -776,18 +819,21 @@ export async function start() {
     const settled = still ? (p < .69 ? 0 : 1)
       : clamp((scrolled - touchDown) / runOut);
     const trip = still ? (p < .69 ? 0 : 1) : clamp((scrolled - touchDown - runOut - watch) / (length / openingHeight - touchDown - runOut - watch));
-    outing = still ? 0 : scrolled - touchDown - exit * runOut - wait;
+    const out = scrolled - touchDown - exit * runOut - wait;
+    outing = still ? 0 : out < 0 ? out : out < away * easy ? out / easy : out - away * (easy - 1);
     close = ease(-.1, .7, outing) * (1 - ease(away - .3, away + .75, outing));
     // The rise sinks further as he runs down behind it, and the hut comes into sight.
     dip = (portrait ? .22 : .3) * ease(-.1, .7, outing) + (portrait ? .2 : .22) * ease(1.35, 2.05, outing);
-    if (!still && scrolled > 2.5) {
+    flying(!still && scrolled > takeOff - .4 && scrolled < touchDown + .3);
+    // As soon as somebody is on the way, to be done before the jumps.
+    if (!still && scrolled > .3) {
       freerider.load();
       face.load();
     }
     atHut = trip > .1;
     // Not for those who stay at the desk, and in good time for the rest.
-    if (still ? p > .3 : scrolled > 2.5) afterski.load();
-    chairShown = false;
+    if (still ? p > .3 : scrolled > 1.2) afterski.load();
+    chairShown = signed = false;
     atDesk = intro < .48;
     steam(!still && intro < .25 && !film.open);
     play.hidden = !atDesk;
@@ -862,6 +908,8 @@ export async function start() {
     } else {
       piste(run, 1, settled);
     }
+    if (trek) powder.veil(trek.cloud, w, h, .4 + .3 * trek.time);
+    toHut.hidden = !signed || intro < 1;
     if (fading) {
       ctx.save();
       ctx.globalAlpha = ease(0, 1, fading);
@@ -884,6 +932,66 @@ export async function start() {
     });
   }
 
+  // The way down from the sign: into a cloud of powder, and out of it again in the
+  // run up to the hut. The page moves once, inside the cloud, and only the camera
+  // runs from there, so there is nothing to scroll while we are at it.
+  let trek: { part: 'in' | 'out' | 'clear'; time: number; from: number; cloud: number } | undefined;
+  const go = (at: number) => scrollTo({ top: at * length, behavior: 'instant' });
+  function depart() {
+    if (trek) return;
+    afterski.load();
+    box.bring();
+    if (reduce.matches) return go(1);
+    trek = { part: 'in', time: 0, from: position, cloud: 0 };
+    request();
+  }
+  function onward(seconds: number) {
+    if (!trek) return;
+    trek.time += seconds;
+    const { part, time, from } = trek;
+    if (part === 'in') {
+      trek.cloud = clamp(time / .7);
+      position = from + .3 * openingHeight / length * Math.min(1, time / .7) ** 2;
+      // The cloud lies there until there is a hut to come to, but not for ever.
+      if (time > .8 && (afterski.ready || afterski.closed || time > 6)) {
+        const start = (touchDown + runOut + watch) * openingHeight / length;
+        trek = { part: 'out', time: 0, from: mix(start, 1, .3), cloud: 1 };
+        position = trek.from;
+        go(1);
+      }
+    } else if (part === 'out') {
+      const t = Math.min(1, time / 3.6);
+      trek.cloud = 1 - ease(0, 1.3, time);
+      position = mix(from, 1, 1 - (1 - t) ** 3);
+      if (t === 1) {
+        trek = undefined;
+        go(1);
+        // The sign is far behind. Whoever came by the keyboard goes on from here.
+        if (keyed) party.focus({ preventScroll: true });
+      }
+    } else {
+      trek.cloud -= seconds * 2.5;
+      if (trek.cloud <= 0) trek = undefined;
+    }
+  }
+  /** Whoever scrolls on their own has the wheel. */
+  function takeOver(event: Event) {
+    if (!trek || trek.part === 'clear') return;
+    if (event instanceof KeyboardEvent && !/^(Arrow|Page|Home|End|Escape| $)/.test(event.key)) return;
+    if (trek.part === 'out') go(position);
+    trek = { ...trek, part: 'clear' };
+    if (position < .97) box.part();
+    request();
+  }
+  for (const event of ['wheel', 'touchstart', 'pointerdown', 'keydown']) addEventListener(event, takeOver, { passive: true });
+  let keyed = false;
+  toHut.addEventListener('click', event => {
+    keyed = !event.detail;
+    depart();
+  });
+  toHut.addEventListener('pointerenter', event => { pointed = event.pointerType === 'mouse'; request(); });
+  toHut.addEventListener('pointerleave', () => { pointed = false; request(); });
+
   function tick(now: number) {
     frame = 0;
     // Wind and fingers alone are fine with half the frames, and the hut with
@@ -893,7 +1001,8 @@ export async function start() {
       frame = requestAnimationFrame(tick);
       return;
     }
-    const goal = clamp(scrollY / length);
+    onward(Math.min(.05, (now - last) / 1000));
+    const goal = trek && trek.part !== 'clear' ? position : clamp(scrollY / length);
     // A touch scroll already includes the browser's momentum. Filtering it
     // again causes the scene to drift after stopping or reversing a swipe.
     const blend = reduce.matches || touch.matches ? 1 : 1 - Math.exp(-Math.min(50, now - last) / 80);
@@ -912,7 +1021,9 @@ export async function start() {
       swing += (push - 7.2 * sway - 1.15 * swing) * step;
       sway += swing * step;
     }
-    const moving = Math.abs(goal - position) > .0001 || Math.abs(sway) + Math.abs(swing) > .0012 ||
+    const point = pointed && signed ? 1 : 0;
+    nudge = Math.abs(point - nudge) < .01 ? point : mix(nudge, point, 1 - Math.exp(-Math.min(50, elapsed) / 70));
+    const moving = !!trek || nudge !== point || (signed && post.arriving) || Math.abs(goal - position) > .0001 || Math.abs(sway) + Math.abs(swing) > .0012 ||
       Math.abs(mouseX - dx) + Math.abs(mouseY - dy) > .005;
     if (Math.abs(goal - position) <= .0001) position = goal;
     // Scrolling away from the picture that is fading out hurries it along.
@@ -952,11 +1063,39 @@ export async function start() {
     const ratio = Math.min(devicePixelRatio, 2, Math.sqrt(3600000 / (w * h)));
     canvas.width = Math.round(w * ratio);
     canvas.height = Math.round(h * ratio);
-    ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
     air.resize(w, h);
     position = clamp(scrollY / length);
     paint(position);
   }
+  // A phone empties the graphics card while you are in another app, and every
+  // painting we have made there is blank when you come back. Make them again.
+  let reviving = 0;
+  function revive(tries = 0) {
+    clearTimeout(reviving);
+    reviving = window.setTimeout(() => {
+      // They come back one by one, and the light needs the card itself.
+      const gone = [ctx, paper, layer, grove.getContext('2d')!].some(c => c.isContextLost?.());
+      if ((gone || (light.hour !== 'day' && !light.able())) && tries < 25) return revive(tries + 1);
+      fading = 0;
+      plain = plain.map((painting, i) => painting instanceof HTMLCanvasElement ? originalSize(preview[i], painting.width, painting.height) : painting);
+      roughen();
+      forget();
+      drop.forget();
+      rave.forget();
+      box.forget();
+      afterski.forget();
+      lit = undefined;
+      relight(light.hour);
+      turns = light.able();
+      request();
+    }, tries ? 120 : 30);
+  }
+  canvas.addEventListener('contextrestored', () => revive());
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    if (ctx.isContextLost?.()) revive();
+    else afterski.check();
+  });
   addEventListener('scroll', request, { passive: true });
   // Tabbing to the link down there takes you to where it is.
   // A click on him takes you nowhere: you can see him already.
@@ -989,4 +1128,8 @@ export async function start() {
   relight(light.hour);
   loaded = true;
   request();
+  // His jump, and the hut with the three in it, once the opening has all it needs.
+  flipper.load();
+  void post.load(document.documentElement.lang === 'en');
+  setTimeout(() => afterski.early(), 300);
 }

@@ -124,6 +124,36 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
     clearInterval(fade);
     audio.pause();
   }
+  /** Off to the hut by the sign. The tap that takes you there is also what lets the
+      song start, so it fades in on the way. Not for those who have turned it off. */
+  function bring() {
+    if (leaving) {
+      leaving = false;
+      return volume(1, .8);
+    }
+    if (declined || (!audio.paused && !audio.error)) return;
+    if (!audio.src || audio.error) audio.src = tape;
+    visiting = true;
+    audio.volume = .01;
+    audio.play().then(() => {
+      if (visiting && !leaving) volume(1, 2.5);
+    }, () => {
+      // The hut tries again when you are there.
+      visiting = false;
+      audio.volume = 1;
+      changed();
+    });
+  }
+  /** Out again, if it is only on because you are at the hut or on your way. */
+  function part() {
+    if (!visiting || audio.paused) return;
+    leaving = true;
+    volume(0, 1.2, () => {
+      audio.pause();
+      audio.volume = 1;
+      leaving = visiting = false;
+    });
+  }
   let tabbed = false;
   for (const event of ['keydown', 'wheel', 'pointerdown']) {
     addEventListener(event, e => { tabbed = e instanceof KeyboardEvent && (e.key === 'Tab' || (tabbed && e.key === 'Shift')); }, { passive: true });
@@ -134,13 +164,7 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
     there = now;
     if (!now) {
       wait(false);
-      if (!visiting || audio.paused) return;
-      leaving = true;
-      return volume(0, 1.2, () => {
-        audio.pause();
-        audio.volume = 1;
-        leaving = visiting = false;
-      });
+      return part();
     }
     if (leaving) {
       leaving = false;
@@ -151,7 +175,9 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
     if (tabbed) return wait(true);
     if (!audio.src || audio.error) audio.src = tape;
     visiting = true;
-    audio.volume = 0;
+    // Not all the way down: Firefox lets a silent song start, and stops it again
+    // as it becomes heard. This way it says no at once.
+    audio.volume = .01;
     audio.play().then(() => {
       if (visiting && !leaving) volume(1, 1.6);
     }, error => {
@@ -201,9 +227,22 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
   let sounded = false;
   audio.addEventListener('playing', () => { sounded = true; });
   audio.addEventListener('pause', () => {
-    if (sounded && there && !leaving && audio.paused && !audio.ended) declined = true;
+    if (sounded && there && !leaving && !away && audio.paused && !audio.ended) declined = true;
     sounded = false;
     tell();
+  });
+  // A song that started by itself doesn't follow you into another app. One you
+  // have asked for does.
+  let away = false;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (!visiting || leaving || audio.paused) return;
+      away = true;
+      audio.pause();
+    } else if (away) {
+      away = false;
+      if (there && visiting) audio.play().catch(() => { visiting = false; wait(true); });
+    }
   });
   // The same tape, from either end of the page.
   for (const button of [play, party]) button.addEventListener('click', () => {
@@ -436,6 +475,9 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
   }
 
   return {
+    bring, part,
+    /** What was cut out is gone from the graphics card. Cut it again. */
+    forget() { source = undefined; },
     /** How near the hut you are, from 0 to 1. The song waits until you are there. */
     near(trip: number) {
       if (trip > .5 && !audio.src && !declined) {

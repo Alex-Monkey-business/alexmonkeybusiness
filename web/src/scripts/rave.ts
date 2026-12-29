@@ -189,6 +189,10 @@ export function createRave(ctx: Pen, still: () => boolean) {
     wood = trees;
     woods = roof = roofOf = undefined;
   }
+  /** Gone from the graphics card. It is painted again when it is needed. */
+  function forget() {
+    art = woods = roof = roofOf = undefined;
+  }
   function prepare() {
     art ??= {
       strokes: [5, 19, 42].map(stroke),
@@ -399,6 +403,6 @@ export function createRave(ctx: Pen, still: () => boolean) {
   }
 
   return {
-    relight, sky, trees, rim,
+    relight, forget, sky, trees, rim,
   };
 }

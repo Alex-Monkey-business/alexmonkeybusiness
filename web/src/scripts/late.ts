@@ -1,10 +1,11 @@
 import type { Kind } from './light';
+import { lull } from './lull';
 import type { Painting } from './warp';
 
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 
 /** A big painting that is only needed far down the page, in the light it is now. */
-export function createLate(ctx: CanvasRenderingContext2D, ready: () => void, name: string, kind: Kind) {
+export function createLate(ctx: CanvasRenderingContext2D, ready: () => void, name: string, kind: Kind, version = 2) {
   let lit: Painting | undefined, asked = false, turned = 0, tries = 0, came = 0;
   let relit = (painting: Painting, _kind: Kind) => painting;
 
@@ -27,8 +28,10 @@ export function createLate(ctx: CanvasRenderingContext2D, ready: () => void, nam
     let image: ImageBitmap;
     try {
       // Unpacked off the main thread, so the scroll never waits for it.
-      const answer = await fetch(`/assets/fri/${name}${small ? '-small' : ''}.webp?2`);
-      image = await createImageBitmap(await answer.blob());
+      const answer = await fetch(`/assets/fri/${name}${small ? '-small' : ''}.webp?${version}`);
+      const file = await answer.blob();
+      await lull();
+      image = await createImageBitmap(file);
     } catch {
       // The net may be back in a while.
       if (turn === turned && ++tries < 4) setTimeout(() => {
@@ -39,6 +42,7 @@ export function createLate(ctx: CanvasRenderingContext2D, ready: () => void, nam
       return;
     }
     await idle();
+    await lull();
     if (turn !== turned) return image.close();
     const plain = document.createElement('canvas');
     plain.width = image.width;
@@ -47,6 +51,7 @@ export function createLate(ctx: CanvasRenderingContext2D, ready: () => void, nam
     image.close();
     warm(plain);
     await idle();
+    await lull();
     if (turn !== turned) return;
     const done = relit(plain, kind);
     if (done !== plain) {
