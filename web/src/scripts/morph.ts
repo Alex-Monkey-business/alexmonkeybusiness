@@ -12,7 +12,7 @@ void main() { to = box.xy + at * box.zw; gl_Position = vec4(at.x * 2. - 1., 1. -
 const fragment = `#version 300 es
 precision highp float;
 uniform sampler2D sheet, ways; uniform vec4 one, two; uniform vec2 from, after, size, wide; uniform float pair, across, t;
-uniform vec4 leg; uniform vec2 hip;
+uniform vec4 leg, board; uniform vec2 hip, sole, near, far;
 in vec2 to; out vec4 color;
 const vec2 field = vec2(124., 90.);
 vec3 look(vec2 p, float back) {
@@ -37,17 +37,40 @@ vec4 him(vec2 to, bool only) {
   if (m >= 1.) return piece(to, two, after, 1., 1. - t, only);
   return mix(piece(to, one, from, 0., t, only), piece(to, two, after, 1., 1. - t, only), m);
 }
+// The ski lies flat in the sheet and is bent here: up at both ends, and with a spring in it.
+// In how: how much it gives, and how much of its face we see.
+vec4 plank(vec2 to, vec2 how) {
+  float s = (to.x - 550. - 18.) / 283., a = abs(s), end = max(0., a - .6) / .4;
+  if (a > 1.) return vec4(0);
+  float high = 38. * end * end + how.x * 70. * s * s, lean = (190. * end + how.x * 140. * a) / 283.;
+  float face = 60. * how.y * sqrt(1. + lean * lean);
+  float y = to.y - 860. - (sole.x + sole.y * (to.x - 588.)) + high - face * .16;
+  vec4 edge = board + vec4(1, 1, -2, -2);
+  vec2 q = edge.xy + vec2(s * .5 + .5, 0) * edge.zw;
+  float v = y / face + .5, low = (y - 4.5) / face + .5;
+  vec4 top = v < 0. || v > 1. ? vec4(0) : texture(sheet, (q + vec2(0, v * edge.w)) / size);
+  // Its side, in the dark of its middle.
+  float side = low < 0. || low > 1. ? 0. : texture(sheet, (q + vec2(0, low * edge.w)) / size).a;
+  vec4 dark = texture(sheet, (board.xy + board.zw * vec2(.5, .4)) / size);
+  return top + vec4(dark.rgb * .55, 1.) * side * (1. - top.a);
+}
 void main() {
   color = him(to, false);
-  if (color.a > .99 || to.y < hip.y - 30.) return;
-  vec4 far = him(hip + mat2(leg) * (to - hip), true);
+  if (color.a > .99) return;
+  color += plank(to, near) * (1. - color.a);
+  if (color.a > .99 || to.y < hip.y - 170.) return;
+  vec2 there = hip + mat2(leg) * (to - hip);
+  vec4 other = him(there, true);
+  other += plank(there, far) * (1. - other.a);
   // It is in his shade.
-  color += vec4(far.rgb * vec3(.72, .72, .78), far.a) * (1. - color.a);
+  color += vec4(other.rgb * vec3(.76, .76, .81), other.a) * (1. - color.a);
 }`;
 
 export type Cell = number[];
 /** Two by two, column by column: from the far leg back to the near one, round the hip. */
 export type Leg = [number, number, number, number];
+/** How much each ski gives, and how much of its face we see. */
+export type Skis = { near: [number, number], far: [number, number], sole: [number, number], board: number[] };
 
 export function createMorph(wide: number) {
   let canvas = document.createElement('canvas'), gl: WebGL2RenderingContext | null = null, ready = false, high = 0;
@@ -131,12 +154,12 @@ export function createMorph(wide: number) {
 
   /** `t` of the way from picture `one` to `two`, the pair `k`, `scale` pixels to one of
       the sheet's. Gives the canvas and where its corner belongs. */
-  function between(k: number, one: Cell, two: Cell, t: number, scale: number, leg: Leg, hip: [number, number]) {
+  function between(k: number, one: Cell, two: Cell, t: number, scale: number, leg: Leg, hip: [number, number], skis: Skis) {
     if (!gl || gl.isContextLost()) return;
     const left = Math.min(one[4], two[4]) - 104, top = Math.min(one[5], two[5]) - 6;
-    const width = Math.max(one[4] + one[2], two[4] + two[2]) + 6 - left, height = Math.max(one[5] + one[3], two[5] + two[3]) + 6 - top;
+    const width = Math.max(one[4] + one[2], two[4] + two[2], 302) + 6 - left, height = Math.max(one[5] + one[3], two[5] + two[3]) + 136 - top;
     // One canvas big enough for all of them: a new size each time would be slow.
-    const w = Math.ceil(980 * scale), h = Math.ceil(620 * scale);
+    const w = 980, h = 760;
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
@@ -153,6 +176,10 @@ export function createMorph(wide: number) {
     gl.uniform2f(place('after'), two[4] + x, two[5] + y);
     gl.uniform4f(place('leg'), ...leg);
     gl.uniform2f(place('hip'), hip[0] + x, hip[1] + y);
+    gl.uniform4f(place('board'), skis.board[0], skis.board[1], skis.board[2], skis.board[3]);
+    gl.uniform2f(place('sole'), ...skis.sole);
+    gl.uniform2f(place('near'), ...skis.near);
+    gl.uniform2f(place('far'), ...skis.far);
     gl.uniform1f(place('pair'), k);
     gl.uniform1f(place('t'), t);
     gl.clear(gl.COLOR_BUFFER_BIT);
