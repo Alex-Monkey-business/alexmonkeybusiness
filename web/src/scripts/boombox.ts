@@ -476,6 +476,9 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
 
   return {
     bring, part,
+    /** Play it, if it isn't playing already. */
+    start() { if (audio.paused || audio.error || leaving) start(); },
+    toggle() { if (audio.paused || audio.error || leaving) start(); else stop(); },
     /** What was cut out is gone from the graphics card. Cut it again. */
     forget() { source = undefined; },
     /** How near the hut you are, from 0 to 1. The song waits until you are there. */

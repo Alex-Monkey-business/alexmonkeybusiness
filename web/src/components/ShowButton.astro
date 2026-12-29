@@ -1,0 +1,26 @@
+---
+interface Props { english: boolean; only: boolean }
+const { english, only } = Astro.props;
+const open = english ? 'The record player: fill the screen' : 'Platespilleren: fyll skjermen';
+const close = english ? 'Leave full screen' : 'Ut av fullskjerm';
+const press = english ? 'Music and full screen' : 'Musikk og fullskjerm';
+---
+<button type="button" hidden class="to-show" data-open={open} data-close={close} aria-label={only ? press : open}></button>
+
+<style>
+  button {
+    position: absolute;
+    top: 0;
+    left: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:focus-visible { outline: 3px solid #ff631b; outline-offset: 2px; box-shadow: 0 0 0 8px #0a1440; }
+  :global(main.show) button { z-index: 2; width: 100%; height: 100%; outline: none; box-shadow: none; cursor: default; }
+  :global(main.show.resting) button { cursor: none; }
+</style>

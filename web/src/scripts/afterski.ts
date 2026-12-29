@@ -18,6 +18,8 @@ const step = [768, 905];
 const booth = { x: 883, y: 718, width: 282, wide: .92, narrow: .78 };
 /** The part of him you can press. */
 export const target = { x: booth.x - step[0], y: 640 - step[1], width: 200, height: 168 };
+/** His decks, and the edge of the counter under them. */
+export const deck = { x: booth.x - step[0], y: 712 - step[1], width: booth.width, height: 48 };
 const hatch = new Path2D('M593 512H1176V706H593Z');
 const panes = new Path2D('M400 562H495V690H400ZM1275 569H1351V676H1275Z');
 // The places along the edge of the roof where the snow lets go, clear of him.
@@ -40,6 +42,7 @@ const round = 10;
 const stack = { width: 214, height: 350, cone: 130, middle: 120, foot: 340, woofers: [[93.5, 254, 50.3, 56.4], [92.5, 120.4, 35.5, 39.8]] };
 const stacks = [{ x: -545, narrow: -365, y: 22, size: .94, flip: -1 }, { x: 640, narrow: 595, y: 18, size: .94, flip: 1 }];
 
+const TAU = Math.PI * 2;
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const smooth = (n: number) => { n = clamp(n); return n * n * (3 - 2 * n); };
 
@@ -85,7 +88,7 @@ const room = { x: -114, y: -458, width: 290, height: 468 };
 /** The picture of a dancer at `beat`, evenly through all of them. It can be
     between two. */
 function pose({ turns, count, beats }: { turns: number[][]; count: number; beats: number }, beat: number) {
-  const b = (beat % beats + beats) % beats, n = turns.length, i = turns.findLastIndex(([at]) => at <= b);
+  const b = (beat % beats + beats) % beats, n = turns.length, i = turns.filter(([at]) => at <= b).length - 1;
   const at = (k: number) => { const round = Math.floor(k / n), [when, which] = turns[k - round * n]; return [when + beats * round, which + count * round]; };
   const [[t0, p0], [t1, p1], [t2, p2], [t3, p3]] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
   const t = (b - t1) / (t2 - t1), m1 = (p2 - p0) / (t2 - t0) * (t2 - t1), m2 = (p3 - p1) / (t3 - t1) * (t2 - t1);
@@ -120,7 +123,7 @@ for (let i = 0, heard = 0; i < song.bass.length; i++) {
 // bass, he counts his rounds from it, from three rounds ahead.
 const up = 2.4;
 const counts = [0, ...returns.map(at => at - up - 3 * round)];
-const counted = (beat: number) => counts.findLast(from => from <= beat) ?? 0;
+const counted = (beat: number) => counts.filter(from => from <= beat).pop() ?? 0;
 
 /** How full the song is, two bars at a time. */
 const fullness = Array.from({ length: Math.ceil(song.bass.length / 30 * song.bpm / 60 / long) }, (_, k) => heavy(k * long, long));
@@ -287,7 +290,8 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     if (light !== hung || !speakers) speakers = await fetched('stacks', 'host', turn, 'low') ?? speakers;
     if (turn !== times) return;
     if (speakers) plugged ||= performance.now();
-    if (!whole) hang();
+    // The hut turns with everything around it, and those in it a moment later.
+    hang();
     await coming;
     for (const i of [2, 3]) {
       if (turn !== times) return;
@@ -441,7 +445,29 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     ctx.restore();
     ctx.drawImage(table!, x - 7, 20, 14, 13, x - 7, 20, 14, 13);
   }
-  function host(narrow: boolean) {
+  /** The record comes up off the deck a little, and leaves its shadow behind. */
+  function lifted(x: number, angle: number, up: number) {
+    const wide = 104, high = 23;
+    const disc = (y: number) => {
+      ctx.beginPath();
+      ctx.ellipse(x, y, wide, high, 0, 0, TAU);
+    };
+    ctx.save();
+    ctx.fillStyle = `rgba(6, 6, 16, ${.75 * Math.min(1, up * 3)})`;
+    disc(29);
+    ctx.fill();
+    ctx.translate(0, -26 * up);
+    // Its edge, seen from the front.
+    ctx.fillStyle = '#17131a';
+    disc(32);
+    ctx.fill();
+    disc(29);
+    ctx.clip();
+    ctx.drawImage(table!, x - wide, 0, wide * 2, 60, x - wide, 0, wide * 2, 60);
+    record(x, angle);
+    ctx.restore();
+  }
+  function host(narrow: boolean, lift: number) {
     // Further in than the dancers, so a little smaller than they are.
     const scale = booth.width / decks.wide * (narrow ? booth.narrow : booth.wide), quiet = still();
     ctx.save();
@@ -449,7 +475,7 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     ctx.scale(scale, scale);
     ctx.translate(-decks.wide / 2, -decks.foot);
     ctx.drawImage(table!, 0, 0);
-    records.forEach((x, i) => record(x, turned[i] + i * 2));
+    records.forEach((x, i) => lift && !i ? lifted(x, turned[i], lift) : record(x, turned[i] + i * 2));
     const at = Math.min(119, Math.floor(place * 12)), n = quiet ? 120 : lively ? at : 120 + (at >> 1);
     if (dj) {
       const size = dj.width / film.width / film.across, wide = film.width * size, high = film.height * size;
@@ -736,7 +762,7 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
 
   const arriving = () => !still() && performance.now() - Math.max(roughed, ...came) < 600;
   /** The whole party, standing at `x`, `y`. */
-  function draw(x: number, y: number, scale: number, music: Music, narrow: boolean, nearer: Nearer) {
+  function draw(x: number, y: number, scale: number, music: Music, narrow: boolean, nearer: Nearer, lift = 0) {
     if (stale) void prepare();
     if (!hut && !rough) return;
     const now = performance.now(), dt = Math.min(.05, (now - last) / 1000), { beat, thump } = music;
@@ -764,7 +790,7 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     ctx.globalAlpha = 1;
     if (hut) lamps(still() ? 0 : thump);
     ctx.globalAlpha = seen(Math.max(came[1], came[2]));
-    if (table && (dj || stood)) host(narrow);
+    if (table && (dj || stood)) host(narrow, lift);
     ctx.globalAlpha = 1;
     if (hut) slide(now);
     ctx.restore();
