@@ -84,6 +84,11 @@ export function cast(cloud: string | undefined, snow: (color: string) => string)
   tone = snow;
   tinted = [];
 }
+/** The phone has emptied the graphics card, and the clouds went with it. */
+export function forget() {
+  mixed.length = 0;
+  tinted = [];
+}
 export function prepare(i = 0) {
   if (i >= seeds.length) return;
   setTimeout(() => { cloudlet(i); prepare(i + 1); }, 120);

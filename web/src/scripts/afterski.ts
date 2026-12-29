@@ -1,4 +1,5 @@
 import song from '../data/beat.json';
+import gestures from '../data/dance.json';
 import { sketch } from '../data/hut.json';
 import { cloudlet, sequence } from './powder';
 import { bulbs, type Kind } from './light';
@@ -58,9 +59,22 @@ const tips = [[-81.7, -82, -82.3, -82.8, -83.2, -83.7, -83.8, -83.7, -83.3, -83,
 /** How much smaller they are on a narrow screen. */
 const fewer = .85;
 
+type Move = keyof typeof gestures;
+// Now and then one of them does something more than sway: an arm floats up, or she
+// turns away and brushes her hair back. Every picture lies on the sheet as tightly as
+// it can, with its place in `gestures`. It takes two bars and begins and ends in the
+// sway. `turns` are the pictures where her hips turn, on the same beats as when she sways.
+const long = 8;
+const steps: Record<Move, number[][][]> = {
+  reach: [[[0, -2], [2, 15.5], [4, 29], [6, 42.5], [8, 58]], [[0, -2], [2, 14], [4, 28.5], [6, 42], [8, 58]]],
+  turn: [[[0, -2], [2, 15.5], [4, 30], [6, 44], [8, 58.5]], [[0, -2], [2, 16.5], [4, 31], [6, 45], [8, 58]]],
+};
+/** The room they need, from the boots. */
+const room = { x: -114, y: -458, width: 290, height: 468 };
+
 /** The picture of a dancer at `beat`, evenly through all of them. It can be
     between two. */
-function pose({ turns, count, beats }: typeof dancers[number], beat: number) {
+function pose({ turns, count, beats }: { turns: number[][]; count: number; beats: number }, beat: number) {
   const b = (beat % beats + beats) % beats, n = turns.length, i = turns.findLastIndex(([at]) => at <= b);
   const at = (k: number) => { const round = Math.floor(k / n), [when, which] = turns[k - round * n]; return [when + beats * round, which + count * round]; };
   const [[t0, p0], [t1, p1], [t2, p2], [t3, p3]] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
@@ -82,6 +96,24 @@ const bass = Array.from({ length: Math.ceil(song.bass.length / 30 * song.bpm / 6
   return part.reduce((sum, level) => sum + parseInt(level, 36) / 35, 0) / Math.max(1, part.length);
 });
 
+/** How full the song is, two bars at a time. */
+const fullness = Array.from({ length: Math.ceil(song.bass.length / 30 * song.bpm / 60 / long) }, (_, k) => {
+  const size = long * 60 / song.bpm * 30, part = [...song.bass.slice(Math.floor(k * size), Math.floor((k + 1) * size))];
+  return part.reduce((sum, level) => sum + parseInt(level, 36) / 35, 0) / size;
+});
+/** What dancer `i` does in these two bars. The song is built in fours of them, and
+    so is this. Most of the time they sway, and they take turns doing more. Only when
+    the bass comes back do they both. */
+function choose(i: number, k: number): Move | undefined {
+  const full = fullness[k] ?? 0, before = fullness[k - 1] ?? 1, place = k % 4;
+  if (k < 1 || k > fullness.length - 3) return;
+  if (before < .15 && full > .25) return i ? 'turn' : 'reach';
+  // Only the voice and the synths: one long movement each.
+  if (full < .15) return i ? (place === 2 ? 'turn' : undefined) : (place === 0 ? 'reach' : undefined);
+  if (full < .4) return i ? (place === 3 ? 'reach' : undefined) : (place === 1 ? 'turn' : undefined);
+  return ([['', 'turn', '', 'reach'], ['reach', '', 'turn', '']][i][place] || undefined) as Move | undefined;
+}
+
 export function createAfterski(ctx: Pen, request: () => void, still: () => boolean) {
   const names = ['hut', 'decks', 'dj', 'dancers'], kinds: Kind[] = ['hut', 'host', 'host', 'crowd'];
   let hut: Painting | undefined, table: Painting | undefined, dj: Painting | undefined, crowd: Painting | undefined;
@@ -89,7 +121,9 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
   let asked = false, settled = false, times = 0, tries = 0, rough: Painting | undefined, roughed = 0;
   /** When each of them came. */
   const came = [0, 0, 0, 0];
-  let flat: HTMLCanvasElement | undefined;
+  let moves: Partial<Record<Move, Painting>> = {};
+  // They were all here, and are only being painted again.
+  let before = false;
 
   /** Fetched on the way there, not by those who stay at the desk. Until the paintings are
       here there is only a clearing in the wood. */
@@ -129,10 +163,9 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     const turn = ++times, first = !hut, frame = () => new Promise(requestAnimationFrame);
     if (first) void outline().catch(() => {});
     const done: (Painting | undefined)[] = [];
-    let shadows: HTMLCanvasElement | undefined, missing = false;
+    let missing = false;
     const hang = () => {
       [hut, table, dj, crowd] = names.map((_, i) => done[i] ?? [hut, table, dj, crowd][i]);
-      flat = shadows ?? flat;
       names.forEach((_, i) => { if (done[i]) came[i] ||= performance.now(); });
       request();
     };
@@ -161,28 +194,56 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
         const lit = done[i] = paint(plain, kinds[i]);
         if (lit !== plain) plain.width = plain.height = 1;
         await frame();
-        if (names[i] === 'dancers' && turn === times) {
-          // Ready before they are needed. They take long enough to be seen.
-          shadows = flatten(lit, shadow);
-          await frame();
-        }
       }
       if (turn !== times) return;
       if (first) hang();
     }
-    // The graphics card holds on to the last thing it painted. Make that a dot.
-    const dot = document.createElement('canvas');
-    dot.width = dot.height = 1;
-    paint(dot, 'hut');
+    rest();
     if (!first) hang();
+    moves = {};
     settled = true;
+    before = false;
     request();
+    if (crowd) void learn(turn);
     // Something never came. The net may be back in a while.
     if (missing && ++tries < 4) setTimeout(() => {
       if (turn !== times) return;
       asked = false;
       request();
     }, 4000);
+  }
+  /** The graphics card holds on to the last thing it painted. Make that a dot. */
+  function rest() {
+    const dot = document.createElement('canvas');
+    dot.width = dot.height = 1;
+    paint(dot, 'hut');
+  }
+  /** What more they can do, once the party is on. They dance without it too, so a small
+      phone and a dear line are spared. */
+  async function learn(turn: number) {
+    const { deviceMemory = 8, connection } = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+    if (still() || deviceMemory < 3 || connection?.saveData) return;
+    const small = ctx.canvas.width < 1300, frame = () => new Promise(requestAnimationFrame);
+    for (const name of Object.keys(gestures) as Move[]) {
+      try {
+        const answer = await fetch(`/assets/fri/dance-${name}${small ? '-small' : ''}.webp?v=1`, { priority: 'low' });
+        if (!answer.ok) return;
+        const image = await createImageBitmap(await answer.blob());
+        await frame();
+        if (turn !== times) return image.close();
+        const plain = document.createElement('canvas');
+        [plain.width, plain.height] = [image.width, image.height];
+        plain.getContext('2d')!.drawImage(image, 0, 0);
+        image.close();
+        await frame();
+        if (turn !== times) return;
+        const lit = paint(plain, 'crowd');
+        if (lit !== plain) plain.width = plain.height = 1;
+        rest();
+        moves[name] = lit;
+        await frame();
+      } catch { return; }
+    }
   }
   let stale = 0, shadow = '';
   /** `here` is whether the hut is in the picture. Otherwise it can wait until
@@ -197,6 +258,18 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     if (!asked) return;
     if (here) void prepare();
     else stale = window.setTimeout(prepare, 1200);
+  }
+
+  /** The graphics card has lost them. `relight` fetches them again, and he plays
+      on in the meantime. */
+  function forget() {
+    before ||= !!hut && !!dj && !!table;
+    hut = table = dj = crowd = rough = undefined;
+    moves = {};
+    times++;
+    came.fill(0);
+    roughed = tries = 0;
+    settled = false;
   }
 
   let groove = 0, last = 0, fell = -1e6;
@@ -333,47 +406,42 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     ctx.restore();
   }
 
-  // A small copy of all the pictures in one colour, to be laid down on the snow.
-  // Being small is what makes the edge of the shadow soft.
-  function flatten(people: Painting, shade: string) {
+  const soft = [0, 1].map(() => [4, 8].map(less => {
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [room.width / less, room.height / less / 3];
+    return canvas;
+  }));
+  /** A small copy of what she looks like now in one colour, to be laid down on the
+      snow. Being small is what makes the edge of the shadow soft. */
+  function flatten(i: number, shown: HTMLCanvasElement) {
+    const [large, small] = soft[i], s = small.getContext('2d')!, c = large.getContext('2d')!;
     // Squeezed together already here, about as flat as it will lie on the snow.
-    const [small, large] = [2, 1].map(less => {
-      const canvas = document.createElement('canvas');
-      [canvas.width, canvas.height] = [sheet / 4 / less, cell.height * cell.down / 12 / less];
-      return canvas;
-    });
-    const s = small.getContext('2d')!;
     s.imageSmoothingQuality = 'high';
-    s.drawImage(people, 0, 0, small.width, small.height);
-    const c = large.getContext('2d')!;
+    s.globalCompositeOperation = 'copy';
+    s.drawImage(shown, 0, 0, small.width, small.height);
     c.imageSmoothingQuality = 'high';
+    c.globalCompositeOperation = 'copy';
     c.drawImage(small, 0, 0, large.width, large.height);
     c.globalCompositeOperation = 'source-in';
-    c.fillStyle = shade;
+    c.fillStyle = shadow;
     c.fillRect(0, 0, large.width, large.height);
     // Dark at the boots, and thinner and thinner the further out it lies.
     c.globalCompositeOperation = 'destination-in';
-    const high = cell.height / 12, thin = c.createLinearGradient(0, 0, 0, high);
+    const at = (y: number) => (y - room.y) / room.height * large.height;
+    const thin = c.createLinearGradient(0, at(-cell.foot), 0, at(cell.height - cell.foot));
     thin.addColorStop(.12, 'rgba(0, 0, 0, .12)');
     thin.addColorStop(.6, 'rgba(0, 0, 0, .55)');
     thin.addColorStop(.97, '#000');
-    const row = document.createElement('canvas');
-    [row.width, row.height] = [large.width, large.height];
-    const veil = row.getContext('2d')!;
-    veil.fillStyle = thin;
-    for (let k = 0; k < cell.down; k++) {
-      veil.setTransform(1, 0, 0, 1, 0, k * high);
-      veil.fillRect(0, 0, large.width, high);
-    }
-    c.drawImage(row, 0, 0);
+    c.fillStyle = thin;
+    c.fillRect(0, 0, large.width, large.height);
     return large;
   }
 
   // The smoke from her cigarette. It goes straight up at first and then wavers,
   // and follows her hand a little late.
   let handX = 0, handY = 0;
-  function smoke(n: number, down: number) {
-    const [x, y] = tips.map((way, i) => way[Math.floor(n)] + (way[Math.ceil(n) % way.length] - way[Math.floor(n)]) * (n % 1) + i * down), now = performance.now() / 1000, tall = 150, steps = 26;
+  function smoke(x: number, y: number) {
+    const now = performance.now() / 1000, tall = 150, steps = 26;
     if (Math.abs(handX - x) > 40) [handX, handY] = [x, y];
     handX += (x - handX) * .06;
     handY += (y - handY) * .06;
@@ -400,11 +468,33 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
   // Beats danced. It is where the song is, and hardly moves without it. After a
   // start, a jump or the end of the tape they are `slip` beats off, and find the
   // beat again within a second or so, without a jolt.
-  let danced = 0, slip = 0, heard: number | null = null;
+  let danced = 0, slip = 0, heard: number | null = null, bar = 0;
+  /** What each of them does besides swaying: which, since when, and how much of it
+      is left if the song stopped. */
+  const doing: { move: Move; from: number; left: number }[][] = [[], []];
+  function follows(dt: number, beat: number | null) {
+    for (const [i, steps] of doing.entries()) {
+      for (const step of steps) step.left = Math.max(0, Math.min(1, step.left + (beat === null ? -dt * 1.2 : 0)));
+      doing[i] = steps.filter(({ move, from, left }) => left && moves[move] && danced - from < long + .4);
+    }
+    const now = Math.floor(danced / long);
+    if (now === bar) return;
+    bar = now;
+    if (beat === null || Math.abs(slip) > .3) return;
+    for (const i of [0, 1]) {
+      const move = choose(i, now);
+      if (move && moves[move]) doing[i].push({ move, from: now * long, left: 1 });
+    }
+  }
   function keep(dt: number, beat: number | null) {
     if (beat === null) danced += dt * song.bpm / 60 * (.12 + .88 * groove);
     else {
-      if (heard === null || beat < heard || beat - heard > .5) slip = ((danced - beat) % 4 + 6) % 4 - 2;
+      if (heard === null || beat < heard || beat - heard > .5) {
+        slip = ((danced - beat) % 4 + 6) % 4 - 2;
+        // Whatever they are in the middle of, they finish.
+        for (const step of [...doing[0], ...doing[1]]) step.from += beat + slip - danced;
+        bar = Math.floor((beat + slip) / long);
+      }
       slip -= Math.max(-dt * 2.5, Math.min(dt * 1.1, slip * Math.min(1, dt * 5)));
       danced = beat + slip;
     }
@@ -414,26 +504,49 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
   // knees take a moment.
   let vigor = 0;
   const between = [document.createElement('canvas'), document.createElement('canvas')];
-  /** Dancer `i` in picture `at`, on a canvas of its own. There is so little between
-      two pictures that one can melt into the next. */
-  function picture(i: number, at: number) {
+  /** Dancer `i` as she is right now, on a canvas of its own, and the end of her
+      cigarette. There is so little between two pictures that one can melt into the
+      next, and the same goes for the way from the sway to something else and back. */
+  function picture(i: number, sway: number) {
     const { widths, across, down } = cell, { count } = dancers[i], canvas = between[i], c = canvas.getContext('2d')!;
-    const k = crowd!.width / sheet, l = crowd!.height / down, wide = Math.ceil(widths[i] * k), first = Math.floor(at);
-    if (canvas.width !== wide || canvas.height !== l) [canvas.width, canvas.height] = [wide, l];
-    for (const [n, much] of [[first, 1 - at + first], [(first + 1) % count, at - first]]) {
-      c.globalCompositeOperation = n === first ? 'copy' : 'lighter';
-      c.globalAlpha = much;
-      if (much) c.drawImage(crowd!, (n % across * (widths[0] + widths[1]) + i * widths[0]) * k, Math.floor(n / across) * l, widths[i] * k, l, 0, 0, widths[i] * k, l);
+    const k = crowd!.width / sheet, l = crowd!.height / down, size = [Math.ceil(room.width * k), Math.ceil(room.height * k)];
+    if (canvas.width !== size[0] || canvas.height !== size[1]) [canvas.width, canvas.height] = size;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, ...size as [number, number]);
+    c.setTransform(k, 0, 0, k, -room.x * k, -room.y * k);
+    c.globalCompositeOperation = 'lighter';
+    const tip = [0, 0];
+    let rest = 1;
+    for (const { move, from, left } of still() ? [] : [...doing[i]].reverse()) {
+      const b = danced - from, { width, scale, cells, tips } = gestures[move], count = cells[i].length, painting = moves[move]!, z = painting.width / width;
+      const much = rest * left * smooth((b - .1) / .5) * (1 - smooth((b - long + .2) / .5));
+      const at = pose({ turns: steps[move][i], count, beats: long }, b), n = Math.floor(at);
+      if (!much) continue;
+      rest -= much;
+      for (const [m, part] of [[n, 1 - at + n], [(n + 1) % count, at - n]]) {
+        if (!part) continue;
+        const [x, y, w, h, left, top] = cells[i][m];
+        c.globalAlpha = much * part;
+        c.drawImage(painting, x * z, y * z, w * z, h * z, left, top, w / scale, h / scale);
+        tip[0] += much * part * tips[0][m];
+        tip[1] += much * part * tips[1][m];
+      }
     }
-    return canvas;
+    const first = Math.floor(sway);
+    for (const [n, part] of [[first, 1 - sway + first], [(first + 1) % count, sway - first]]) {
+      c.globalAlpha = rest * part;
+      if (rest * part < .002) continue;
+      c.drawImage(crowd!, (n % across * (widths[0] + widths[1]) + i * widths[0]) * k, Math.floor(n / across) * l, widths[i] * k, l, -widths[i] / 2, -cell.foot, widths[i], cell.height);
+      tip[0] += rest * part * tips[0][n];
+      tip[1] += rest * part * tips[1][n];
+    }
+    return { canvas, tip };
   }
   /** The film has the swing and the arms. The knees give a little on every beat,
       and the head comes just after: the boots stay where they are. */
   function dance(i: number, [x, y]: number[], size: number) {
-    const dancer = dancers[i], { ahead, bob, heavy, boots, still: rest } = dancer, { widths, height, foot, across } = cell;
-    const exact = still() ? rest : pose(dancer, danced + ahead), n = Math.round(exact) % dancer.count, width = widths[i];
-    const shown = picture(i, exact);
-    const from = n % across * (widths[0] + widths[1]) + i * widths[0], row = Math.floor(n / across), force = groove * (.65 + .35 * vigor) * bob;
+    const dancer = dancers[i], { ahead, bob, heavy, boots, still: rest } = dancer;
+    const { canvas: shown, tip } = picture(i, still() ? rest : pose(dancer, danced + ahead)), { width, height } = room, force = groove * (.65 + .35 * vigor) * bob;
     // How far down she is, `up` from the boots: 0 at their top, 1 at the hips, 2 at the top of the head.
     const sunk = (up: number) => {
       const beat = danced + ahead - .1 * Math.max(0, up - 1), deep = 1 - .35 * (.5 - .5 * Math.cos(Math.PI * (beat - heavy)));
@@ -449,7 +562,7 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     if (dark) ctx.transform(1, 0, -Math.max(-.6, Math.min(.6, (x - 115) / 900)), -.27, 0, -1);
     else ctx.transform(1, 0, -.42, -.12, 0, -1);
     ctx.imageSmoothingQuality = 'low';
-    ctx.drawImage(flat!, from / 4, row * height / 12 + 1, width / 4, height / 12 - 1, -width / 2, 12 - foot, width, height - 12);
+    ctx.drawImage(flatten(i, shown), room.x, room.y, width, height);
     ctx.restore();
     // Darkest where the sole meets the snow, and no edge to it.
     for (const [at, half, up] of boots) {
@@ -464,12 +577,12 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     }
     // Strips overlap a little, which shows if they are see-through. As they
     // fade in they are in one piece, and stand still.
-    const strip = came[3] + 600 > performance.now() || force < .01 ? height : 12, k = crowd!.width / sheet, l = crowd!.height / height / cell.down;
+    const strip = came[3] + 600 > performance.now() || force < .01 ? height : 12, k = crowd!.width / sheet;
     for (let top = 0; top < height; top += strip) {
-      const down = sunk((foot - 58 - top) / 170), tall = Math.min(strip + 2, height - top);
-      ctx.drawImage(shown, 0, top * l, width * k, tall * l, -width / 2, top - foot + down, width, tall);
+      const down = sunk((-room.y - 58 - top) / 170), tall = Math.min(strip + 2, height - top);
+      ctx.drawImage(shown, 0, top * k, width * k, tall * k, room.x, room.y + top + down, width, tall);
     }
-    if (i === 1 && !still()) smoke(exact, sunk(1.9));
+    if (i === 1 && !still()) smoke(tip[0], tip[1] + sunk(1.9));
     ctx.restore();
   }
 
@@ -486,6 +599,7 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     if (!still()) {
       follow(dt, beat);
       keep(dt, beat);
+      follows(dt, beat);
     }
     ctx.save();
     // It can come late on a slow line. Then it eases in.
@@ -524,8 +638,8 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     ctx.restore();
   }
   return {
-    load, relight, draw, hit,
-    get ready() { return !!hut && !!dj && !!table; },
+    load, relight, forget, draw, hit,
+    get ready() { return before || (!!hut && !!dj && !!table); },
     /** The paintings came, but not enough of them for anyone to play. */
     get closed() { return settled && !(hut && dj && table); },
     get stands() { return !!(hut || rough); },

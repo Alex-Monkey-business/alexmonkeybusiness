@@ -122,4 +122,5 @@ export function createTube(canvas: HTMLCanvasElement, glass: HTMLElement) {
   }
 
   new ResizeObserver(draw).observe(box);
+  canvas.addEventListener('contextrestored', draw);
 }

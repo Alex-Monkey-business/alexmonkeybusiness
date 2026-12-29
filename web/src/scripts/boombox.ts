@@ -201,9 +201,22 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
   let sounded = false;
   audio.addEventListener('playing', () => { sounded = true; });
   audio.addEventListener('pause', () => {
-    if (sounded && there && !leaving && audio.paused && !audio.ended) declined = true;
+    if (sounded && there && !leaving && !away && audio.paused && !audio.ended) declined = true;
     sounded = false;
     tell();
+  });
+  // A song that started by itself doesn't follow you into another app. One you
+  // have asked for does.
+  let away = false;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (!visiting || leaving || audio.paused) return;
+      away = true;
+      audio.pause();
+    } else if (away) {
+      away = false;
+      if (there && visiting) audio.play().catch(() => { visiting = false; wait(true); });
+    }
   });
   // The same tape, from either end of the page.
   for (const button of [play, party]) button.addEventListener('click', () => {
@@ -436,6 +449,8 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
   }
 
   return {
+    /** What was cut out is gone from the graphics card. Cut it again. */
+    forget() { source = undefined; },
     /** How near the hut you are, from 0 to 1. The song waits until you are there. */
     near(trip: number) {
       if (trip > .5 && !audio.src && !declined) {

@@ -5,7 +5,7 @@ import { createBoombox } from './boombox';
 import { createBackflip, give, impact, land, move, sink, stance } from './backflip';
 import { createDrop } from './drop';
 import { createLight, type Hour, type Kind } from './light';
-import { createPowder, prepare, sequence } from './powder';
+import { createPowder, forget, prepare, sequence } from './powder';
 import { createRave } from './rave';
 import { createRider } from './rider';
 import { createLate } from './late';
@@ -103,8 +103,12 @@ export async function start() {
     noise.data[i] = noise.data[i + 1] = noise.data[i + 2] = Math.random() * 255;
     noise.data[i + 3] = 255;
   }
-  paper.putImageData(noise, 0, 0);
-  const grain = ctx.createPattern(sheet, 'repeat');
+  let grain: CanvasPattern | null;
+  function roughen() {
+    paper.putImageData(noise, 0, 0);
+    grain = ctx.createPattern(sheet, 'repeat');
+  }
+  roughen();
 
   // Keep the opening poster's paper texture outside the monitor.
   const backdrop = document.createElement('canvas');
@@ -767,6 +771,9 @@ export async function start() {
   }
 
   function paint(p: number) {
+    // Every time: a canvas the phone has started over is back at its own pixels,
+    // and the picture would only fill a corner of it.
+    ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
     const still = reduce.matches;
     const scrolled = p * length / openingHeight;
     const intro = still ? (p < .32 ? 0 : 1) : clamp(scrolled / pace / .415);
@@ -952,11 +959,37 @@ export async function start() {
     const ratio = Math.min(devicePixelRatio, 2, Math.sqrt(3600000 / (w * h)));
     canvas.width = Math.round(w * ratio);
     canvas.height = Math.round(h * ratio);
-    ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
     air.resize(w, h);
     position = clamp(scrollY / length);
     paint(position);
   }
+  // A phone empties the graphics card while you are in another app, and every
+  // painting we have made there is blank when you come back. Make them again.
+  let reviving = 0;
+  function revive(tries = 0) {
+    clearTimeout(reviving);
+    reviving = window.setTimeout(() => {
+      // They come back one by one, and the light needs the card itself.
+      const gone = [ctx, paper, layer, grove.getContext('2d')!].some(c => c.isContextLost?.());
+      if ((gone || (light.hour !== 'day' && !light.able())) && tries < 25) return revive(tries + 1);
+      fading = 0;
+      plain = plain.map((painting, i) => painting instanceof HTMLCanvasElement ? originalSize(preview[i], painting.width, painting.height) : painting);
+      roughen();
+      forget();
+      drop.forget();
+      rave.forget();
+      box.forget();
+      afterski.forget();
+      lit = undefined;
+      relight(light.hour);
+      turns = light.able();
+      request();
+    }, tries ? 120 : 30);
+  }
+  canvas.addEventListener('contextrestored', () => revive());
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && ctx.isContextLost?.()) revive();
+  });
   addEventListener('scroll', request, { passive: true });
   // Tabbing to the link down there takes you to where it is.
   // A click on him takes you nowhere: you can see him already.

@@ -43,6 +43,8 @@ export function createDrop(ctx: CanvasRenderingContext2D) {
   const age = () => (performance.now() - at) / 1000;
 
   return {
+    /** The clouds are gone from the graphics card, and so are their shades. */
+    forget() { shades.length = 0; },
     hit(strength: number) {
       at = performance.now();
       force = strength;

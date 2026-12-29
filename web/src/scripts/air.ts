@@ -30,19 +30,24 @@ export function createAir(canvas: HTMLCanvasElement) {
   const puff = document.createElement('canvas');
   puff.width = puff.height = 64;
   const brush = puff.getContext('2d')!;
-  const falloff = brush.createRadialGradient(32, 32, 0, 32, 32, 32);
-  falloff.addColorStop(0, '#fffaf0');
-  falloff.addColorStop(.4, 'rgba(250,247,243,.5)');
-  falloff.addColorStop(1, 'rgba(233,236,250,0)');
-  brush.fillStyle = falloff;
-  brush.fillRect(0, 0, 64, 64);
+  function mix() {
+    const falloff = brush.createRadialGradient(32, 32, 0, 32, 32, 32);
+    falloff.addColorStop(0, '#fffaf0');
+    falloff.addColorStop(.4, 'rgba(250,247,243,.5)');
+    falloff.addColorStop(1, 'rgba(233,236,250,0)');
+    brush.fillStyle = falloff;
+    brush.fillRect(0, 0, 64, 64);
+  }
+  mix();
+  // A phone may empty it while you are in another app.
+  puff.addEventListener('contextrestored', mix);
 
   const random = sequence(4478);
   const flecks = Array.from({ length: 46 }, () => {
     const near = random() ** 2;
     return { x: random(), y: .34 + .66 * random() ** .7, near, speed: .06 + near * .2, wave: random() * 6.3 };
   });
-  let w = 0, h = 0, frame = 0, last = 0, drawnPan = 0;
+  let w = 0, h = 0, ratio = 1, frame = 0, last = 0, drawnPan = 0;
   const interval = 1000 / 30;
 
   function draw(ms: number) {
@@ -52,6 +57,8 @@ export function createAir(canvas: HTMLCanvasElement) {
     drawnPan = now.pan;
     last = ms - (ms - last) % interval;
     const t = ms / 1000;
+    // Every time, for a phone may have started the canvas over behind our back.
+    ctx!.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx!.clearRect(0, 0, w, h);
     if (now.banner > 0) banner(ctx!, now.x, now.y, now.size, now.banner, t);
     if (now.drift > 0) {
@@ -78,12 +85,11 @@ export function createAir(canvas: HTMLCanvasElement) {
       }
     },
     resize(width: number, height: number) {
-      const ratio = Math.min(devicePixelRatio, 1.5);
+      ratio = Math.min(devicePixelRatio, 1.5);
       w = width;
       h = height;
       canvas.width = Math.round(w * ratio);
       canvas.height = Math.round(h * ratio);
-      ctx!.setTransform(ratio, 0, 0, ratio, 0, 0);
     },
   };
 }
