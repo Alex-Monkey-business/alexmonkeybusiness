@@ -151,7 +151,9 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
     if (tabbed) return wait(true);
     if (!audio.src || audio.error) audio.src = tape;
     visiting = true;
-    audio.volume = 0;
+    // Not all the way down: Firefox lets a silent song start, and stops it again
+    // as it becomes heard. This way it says no at once.
+    audio.volume = .01;
     audio.play().then(() => {
       if (visiting && !leaving) volume(1, 1.6);
     }, error => {
