@@ -1,0 +1,21 @@
+---
+interface Props { english: boolean }
+const { english } = Astro.props;
+---
+<button type="button" hidden class="to-hut" aria-label={english ? 'Après-ski: go down to the hut' : 'Afterski: kjør ned til hytta'}></button>
+
+<style>
+  button {
+    position: absolute;
+    top: 0;
+    left: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:focus-visible { outline: 3px solid #ff631b; outline-offset: 2px; box-shadow: 0 0 0 8px #0a1440; }
+</style>
