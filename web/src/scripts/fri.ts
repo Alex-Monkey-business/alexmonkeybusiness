@@ -11,6 +11,7 @@ import { createRave } from './rave';
 import { board, createSignpost } from './signpost';
 import { createRider } from './rider';
 import { createLate } from './late';
+import { flying } from './lull';
 import edge from '../data/crest.json';
 import { away, createFreerider, followed } from './freerider';
 import { createTyping } from './typing';
@@ -822,13 +823,15 @@ export async function start() {
     close = ease(-.1, .7, outing) * (1 - ease(away - .3, away + .75, outing));
     // The rise sinks further as he runs down behind it, and the hut comes into sight.
     dip = (portrait ? .22 : .3) * ease(-.1, .7, outing) + (portrait ? .2 : .22) * ease(1.35, 2.05, outing);
-    if (!still && scrolled > 2.5) {
+    flying(!still && scrolled > takeOff - .4 && scrolled < touchDown + .3);
+    // As soon as somebody is on the way, to be done before the jumps.
+    if (!still && scrolled > .3) {
       freerider.load();
       face.load();
     }
     atHut = trip > .1;
     // Not for those who stay at the desk, and in good time for the rest.
-    if (still ? p > .3 : scrolled > 2.5) afterski.load();
+    if (still ? p > .3 : scrolled > 1.2) afterski.load();
     chairShown = signed = false;
     atDesk = intro < .48;
     steam(!still && intro < .25 && !film.open);
