@@ -864,6 +864,7 @@ export async function start() {
     if (!atHut) afterski.leave();
     // Not for those who stay at the desk, and in good time for the rest.
     if (still ? p > .3 : scrolled > 1.2) afterski.load();
+    if (scrolled > touchDown) afterski.near();
     chairShown = signed = false;
     atDesk = intro < .48;
     steam(!still && intro < .25 && !film.open);
@@ -973,7 +974,7 @@ export async function start() {
   const go = (at: number) => scrollTo({ top: at * length, behavior: 'instant' });
   function depart() {
     if (trek) return;
-    afterski.load();
+    afterski.near();
     box.bring();
     if (reduce.matches) return go(1);
     trek = { part: 'in', time: 0, from: position, cloud: 0 };
@@ -1163,8 +1164,21 @@ export async function start() {
   if (!reduce.matches) prepare();
 
   // Keep the scene interactive on slow connections, even if a detail fails.
-  plain = await Promise.all(names.map((name, i) => load(name).catch(() => plain[i])));
+  // The rider is only a stand-in until his flip is here, and that comes as soon as this
+  // is done, so he stays as he is. The chair is never large on a phone.
+  let seat = canvas.width < 1300 ? 'chair-small' : 'chair';
+  plain = await Promise.all(names.map((name, i) => name === 'rider' ? plain[i] : load(name === 'chair' ? seat : name).catch(() => plain[i])));
   relight(light.hour);
+  // Until the phone is turned on its side.
+  new ResizeObserver(() => {
+    if (seat === 'chair' || canvas.width < 1300) return;
+    seat = 'chair';
+    void load(seat).then(image => {
+      plain[3] = image;
+      relight(light.hour);
+      request();
+    }).catch(() => { seat = 'chair-small'; });
+  }).observe(canvas);
   loaded = true;
   request();
   if (tv.only) return;

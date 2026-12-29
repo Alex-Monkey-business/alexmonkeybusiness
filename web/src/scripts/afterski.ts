@@ -175,6 +175,10 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     underway = true;
     early();
   }
+  // What more the dancers can do is as big as all the rest, and waits until somebody
+  // is nearly there. Until then they sway.
+  let close = () => {};
+  const closing = new Promise<void>(go => { close = go; });
 
   /** The hut in a hundred pixels, in the page from the start. On a slow line it
       stands there until the painting comes. */
@@ -331,14 +335,16 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     dot.width = dot.height = 1;
     paint(dot, 'hut');
   }
+  let lesson = 0;
   /** What more they can do, once the party is on. They dance without it too, so a small
       phone and a dear line are spared. */
   async function learn(turn: number) {
+    const mine = ++lesson;
     const { deviceMemory = 8, connection } = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
     if (deviceMemory < 3 || connection?.saveData) return;
     if (!pick || picked !== paint) {
       const light = paint, lit = await fetched(`dj-record${small() ? '-small' : ''}`, 'host', turn, 'low');
-      if (turn !== times) return;
+      if (turn !== times || mine !== lesson) return;
       if (lit) {
         rest();
         [pick, picked] = [lit, light];
@@ -352,10 +358,12 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
       }
     }
     if (still()) return;
+    await closing;
     for (const name of Object.keys(gestures) as Move[]) {
+      if (turn !== times || mine !== lesson) return;
       if (moves[name]) continue;
       const lit = await fetched(`dance-${name}${small() ? '-small' : ''}`, 'crowd', turn, 'low');
-      if (turn !== times || !lit) return;
+      if (turn !== times || mine !== lesson || !lit) return;
       rest();
       moves[name] = lit;
       guard(lit, () => {
@@ -956,7 +964,10 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     ctx.restore();
   }
   return {
-    early, load, check, relight, forget, draw, hit,
+    early, load, check,
+    /** Somebody is on the last stretch, or on the way straight to the hut. */
+    near() { load(); close(); },
+    relight, forget, draw, hit,
     get ready() { return before || (!!hut && !!table && !!(dj || stood)); },
     /** The paintings came, but not enough of them for anyone to play. */
     get closed() { return settled && !(hut && table && (dj || stood)); },

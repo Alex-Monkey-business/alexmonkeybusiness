@@ -28,3 +28,9 @@
   from = "/en/about/*"
   to = "/en/"
   status = 302
+
+# The names of these carry a fingerprint of what is in them, so they never change.
+[[headers]]
+  for = "/_astro/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
