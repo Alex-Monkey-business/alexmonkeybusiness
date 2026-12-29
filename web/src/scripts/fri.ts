@@ -603,8 +603,8 @@ export async function start() {
   let pointed = false, nudge = 0, signed = false;
   /** It stands in the snow like the trees do, `z` away, to the right of the tracks. */
   function signpost(z: number) {
-    const s = 1 / z, unit = (portrait ? w * .74 / 1100 : h * .52 / 1240) * 1.17 * s;
-    const x = w * (.5 + (portrait ? .06 : .225) * s), y = h * (.72 + .14 * s);
+    const s = 1 / z, unit = (portrait ? w * .45 / 1100 : h * .33 / 1240) * 1.17 * s;
+    const x = w * (.5 + (portrait ? .215 : .3) * s), y = h * (.72 + .14 * s);
     post.draw(x, y, unit, nudge, reduce.matches);
     const middle = x + board.x * unit;
     signed = post.stands && !trek && middle < w && y + board.y * unit > 0;

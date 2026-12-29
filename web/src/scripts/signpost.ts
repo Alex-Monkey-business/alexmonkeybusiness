@@ -33,7 +33,7 @@ export function createSignpost(ctx: Pen, ready: () => void) {
       plain = await Promise.all([english ? 'sign-en' : 'sign', 'owl'].map(async name => {
         const image = new Image();
         image.fetchPriority = 'low';
-        image.src = `/assets/fri/${name}.webp?v=1`;
+        image.src = `/assets/fri/${name}.webp?v=2`;
         await image.decode();
         return image;
       }));
