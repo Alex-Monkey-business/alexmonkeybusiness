@@ -27,7 +27,7 @@ export function createLate(ctx: CanvasRenderingContext2D, ready: () => void, nam
     let image: ImageBitmap;
     try {
       // Unpacked off the main thread, so the scroll never waits for it.
-      const answer = await fetch(`/assets/fri/${name}${small ? '-small' : ''}.webp?1`);
+      const answer = await fetch(`/assets/fri/${name}${small ? '-small' : ''}.webp?2`);
       image = await createImageBitmap(await answer.blob());
     } catch {
       // The net may be back in a while.

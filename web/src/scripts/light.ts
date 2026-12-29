@@ -144,7 +144,9 @@ void main() {
       vec3 suit = night > .5 ? c * vec3(.86, .66, .8) + vec3(0, .01, .05) : c * vec3(.92, .52, .52);
       float sun = smoothstep(-.06, .16, c.r - c.b) * smoothstep(.25, .6, l);
       vec3 snow = mix(ramp(2., l), ramp(1., l), sun);
-      if (night > .5) snow = mix(snow, ramp(1., 1.), smoothstep(.38, .7, l) * .75) + .04 * smoothstep(.5, .8, l);
+      if (night > .5) snow = mix(snow, ramp(1., 1.), smoothstep(.55, .95, l) * .3) + .02 * smoothstep(.7, .95, l);
+      // In the air it catches the last sun a little better than the slope.
+      else snow = mix(snow, ramp(1., .88) + vec3(0, .08, .09), sun * smoothstep(.76, .94, l));
       float gear = smoothstep(.36, .28, l) * smoothstep(.17, .1, r);
       // His skis are dark, and catch a little of the sky.
       snow = mix(snow, c * (night > .5 ? vec3(.8, .9, 1.45) : vec3(.78, .66, .85)), gear);

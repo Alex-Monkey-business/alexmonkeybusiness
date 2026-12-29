@@ -21,7 +21,7 @@ export const away = 2.4;
 // the ridge, everything keeps its shape, its pace and its distance to the snow.
 const [ridgeX, ridgeY] = [905, 276], size = .75;
 // Pressed snow is in the shade, and shade is blue whatever the light is.
-const groove = [['#6177cf', 2, .13], ['#5a70cc', .7, .48]] as const;
+const groove = [['#6177cf', 2, .1], ['#5a70cc', .7, .2]] as const;
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 
 function picture(out: number) {

@@ -704,10 +704,10 @@ export async function start() {
     const span = Math.min(w, h * 1.85), over = mix(dip, 1, ease(0, .42, v)), near = ease(.08, .94, v);
     // The roof is wide, so the mountain moves over to be seen beside its top.
     panned = 0;
-    peakX = w / 2 + w * mix(.075, portrait ? .1 : .3, near) - dx * 3;
+    peakX = w / 2 + w * mix(.075, portrait ? .1 : .33, near) - dx * 3;
     // On an upright screen the summit stays clear of the ridge of the roof.
     // The last bit we go right up to them.
-    const up = 1 + (portrait ? .19 : .27) * ease(.5, 1, v);
+    const up = 1 + (portrait ? .26 : .36) * ease(.5, 1, v);
     const full = up * (portrait ? Math.min(w / 780, h * .47 / 705) : Math.min(w * .78 / 1536, h * .62 / 705));
     peakY = h * mix(.21, portrait ? Math.max(.1, Math.min(.2, .61 - 705 * full / h)) : .13, near);
     const zoom = mix(1.64, 1.8, near) * closer();

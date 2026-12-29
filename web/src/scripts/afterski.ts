@@ -13,7 +13,7 @@ type Pen = CanvasRenderingContext2D;
 
 const step = [768, 905];
 /** Where the DJ stands on the counter, and how wide his decks are. */
-const booth = { x: 883, y: 718, width: 282, wide: .77, narrow: .7 };
+const booth = { x: 883, y: 718, width: 282, wide: .92, narrow: .78 };
 /** The part of him you can press. */
 export const target = { x: booth.x - step[0], y: 640 - step[1], width: 200, height: 168 };
 const hatch = new Path2D('M593 512H1176V706H593Z');
@@ -42,14 +42,15 @@ const sheet = (cell.widths[0] + cell.widths[1]) * cell.across;
 // They stand as far from him on either side, clear of the hatch, and on a
 // narrow screen clear of his decks and of the edge of the picture. They have `count` pictures
 // each, and the last leads back to the first: one long sway. It takes `beats`, and
-// `turns` are the pictures where the hips turn, and when. Late at night in an
-// Italian disco nobody hurries, so that is three beats each way. One is two beats
-// after the other, and they never turn together. `ahead` is how far into it they begin.
+// `turns` are the pictures where the hips turn, and when: on the one and the three.
+// They were filmed the other way round of each other, so they lean apart and then
+// together. `ahead` is how far into it they begin, `bob` how deep the knees go, and `heavy` whether that is
+// deepest on the one and the three (0) or on the clap between them (1).
 const dancers = [
-  { wide: [-341, 86], narrow: [-117, 84], size: 1.05, count: 54, beats: 6, turns: [[0, 9], [3, 35]],
-    ahead: -.1, bob: .4, still: 22, boots: [[-39, 26, 0], [41, 31, -5]] },
-  { wide: [531, 88], narrow: [360, 88], size: 1.05, count: 54, beats: 6, turns: [[0, 6], [3, 32]],
-    ahead: -2.1, bob: .3, still: 19, boots: [[-39, 34, -4], [41, 23, 0]] },
+  { wide: [-341, 86], narrow: [-96, 84], size: 1.05, count: 54, beats: 4, turns: [[0, 9], [2, 36]],
+    ahead: 0, bob: 1, heavy: 0, still: 22, boots: [[-39, 26, 0], [41, 31, -5]] },
+  { wide: [531, 88], narrow: [332, 88], size: 1.05, count: 54, beats: 4, turns: [[0, 6], [2, 32]],
+    ahead: 0, bob: .8, heavy: 1, still: 19, boots: [[-39, 34, -4], [41, 23, 0]] },
 ];
 // The end of her cigarette, in each of her pictures.
 const tips = [[-81.7, -82, -82.3, -82.8, -83.2, -83.7, -83.8, -83.7, -83.3, -83, -82.6, -82, -81.3, -80.7, -80, -79.4, -79, -78.6, -77.9, -77.1, -76.3, -75.8, -75.3, -75.1, -74.9, -74.7, -74.3, -74.1, -74, -74, -74, -74, -74.1, -74.3, -74.7, -75, -75.3, -75.7, -75.9, -76.1, -76.4, -77, -77.6, -78, -78.3, -78.7, -78.9, -79.1, -79.3, -79.7, -80, -80.3, -80.8, -81.2],
@@ -141,7 +142,7 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
         const small = ctx.canvas.width < 1300 && i > 1;
         // One that never comes leaves the others standing.
         try {
-          const answer = await fetch(`/assets/fri/${names[i]}${small ? '-small' : ''}.webp?v=10`, { priority: i ? 'low' : 'high' });
+          const answer = await fetch(`/assets/fri/${names[i]}${small ? '-small' : ''}.webp?v=11`, { priority: i ? 'low' : 'high' });
           return await createImageBitmap(await answer.blob());
         } catch { return; }
       }));
@@ -371,8 +372,8 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
   // The smoke from her cigarette. It goes straight up at first and then wavers,
   // and follows her hand a little late.
   let handX = 0, handY = 0;
-  function smoke(n: number) {
-    const [x, y] = tips.map(way => way[Math.floor(n)] + (way[Math.ceil(n) % way.length] - way[Math.floor(n)]) * (n % 1)), now = performance.now() / 1000, tall = 150, steps = 26;
+  function smoke(n: number, down: number) {
+    const [x, y] = tips.map((way, i) => way[Math.floor(n)] + (way[Math.ceil(n) % way.length] - way[Math.floor(n)]) * (n % 1) + i * down), now = performance.now() / 1000, tall = 150, steps = 26;
     if (Math.abs(handX - x) > 40) [handX, handY] = [x, y];
     handX += (x - handX) * .06;
     handY += (y - handY) * .06;
@@ -396,8 +397,19 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     ctx.restore();
   }
 
-  // Beats danced. It keeps to the song, and hardly moves without it.
-  let danced = 0;
+  // Beats danced. It is where the song is, and hardly moves without it. After a
+  // start, a jump or the end of the tape they are `slip` beats off, and find the
+  // beat again within a second or so, without a jolt.
+  let danced = 0, slip = 0, heard: number | null = null;
+  function keep(dt: number, beat: number | null) {
+    if (beat === null) danced += dt * song.bpm / 60 * (.12 + .88 * groove);
+    else {
+      if (heard === null || beat < heard || beat - heard > .5) slip = ((danced - beat) % 4 + 6) % 4 - 2;
+      slip -= Math.max(-dt * 2.5, Math.min(dt * 1.1, slip * Math.min(1, dt * 5)));
+      danced = beat + slip;
+    }
+    heard = beat;
+  }
   // How much the song has in it. A drop comes from one picture to the next, but
   // knees take a moment.
   let vigor = 0;
@@ -415,13 +427,18 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     }
     return canvas;
   }
-  /** The film has the swing and the arms. The knees give a little more than they do
-      there, as slowly as she breathes: the boots stay where they are. */
+  /** The film has the swing and the arms. The knees give a little on every beat,
+      and the head comes just after: the boots stay where they are. */
   function dance(i: number, [x, y]: number[], size: number) {
-    const dancer = dancers[i], { ahead, bob, boots, beats, still: rest } = dancer, { widths, height, foot, across } = cell;
+    const dancer = dancers[i], { ahead, bob, heavy, boots, still: rest } = dancer, { widths, height, foot, across } = cell;
     const exact = still() ? rest : pose(dancer, danced + ahead), n = Math.round(exact) % dancer.count, width = widths[i];
     const shown = picture(i, exact);
-    const from = n % across * (widths[0] + widths[1]) + i * widths[0], row = Math.floor(n / across), force = groove * (.4 + .6 * vigor) * bob;
+    const from = n % across * (widths[0] + widths[1]) + i * widths[0], row = Math.floor(n / across), force = groove * (.65 + .35 * vigor) * bob;
+    // How far down she is, `up` from the boots: 0 at their top, 1 at the hips, 2 at the top of the head.
+    const sunk = (up: number) => {
+      const beat = danced + ahead - .1 * Math.max(0, up - 1), deep = 1 - .35 * (.5 - .5 * Math.cos(Math.PI * (beat - heavy)));
+      return force * deep * (.5 + .5 * Math.cos(2 * Math.PI * beat)) ** 1.3 * (7.5 * smooth(up) + 2.5 * smooth(up - 1));
+    };
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(size, size);
@@ -449,12 +466,10 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     // fade in they are in one piece, and stand still.
     const strip = came[3] + 600 > performance.now() || force < .01 ? height : 12, k = crowd!.width / sheet, l = crowd!.height / height / cell.down;
     for (let top = 0; top < height; top += strip) {
-      // 0 at the top of the boots, 1 at the hips, 2 at the top of the hat.
-      const up = (foot - 58 - top) / 170, dip = .5 + .5 * Math.cos((danced + ahead - .12 * Math.max(0, up)) / beats * 4 * Math.PI);
-      const down = force * 7 * smooth(up) * dip, tall = Math.min(strip + 2, height - top);
+      const down = sunk((foot - 58 - top) / 170), tall = Math.min(strip + 2, height - top);
       ctx.drawImage(shown, 0, top * l, width * k, tall * l, -width / 2, top - foot + down, width, tall);
     }
-    if (i === 1 && !still()) smoke(exact);
+    if (i === 1 && !still()) smoke(exact, sunk(1.9));
     ctx.restore();
   }
 
@@ -470,9 +485,7 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     vigor += (music.energy - vigor) * (1 - Math.exp(-dt * 1.6));
     if (!still()) {
       follow(dt, beat);
-      // The song comes round in eight beats, and they turn on one of them.
-      const off = beat === null ? 0 : ((beat - danced) % 8 + 12) % 8 - 4;
-      danced += dt * song.bpm / 60 * (.12 + .88 * groove) + Math.max(-dt * 1.1, Math.min(dt * 2.5, off * dt * 4));
+      keep(dt, beat);
     }
     ctx.save();
     // It can come late on a slow line. Then it eases in.
