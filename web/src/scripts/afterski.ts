@@ -90,17 +90,26 @@ interface Music {
   thump: number; energy: number;
 }
 
-/** How much bass there is in each of his rounds, from one end of the song to the other. */
-const bass = Array.from({ length: Math.ceil(song.bass.length / 30 * song.bpm / 60 / round) }, (_, k) => {
-  const long = round * 60 / song.bpm * 30, part = [...song.bass.slice(Math.floor(k * long), Math.floor((k + 1) * long))];
-  return part.reduce((sum, level) => sum + parseInt(level, 36) / 35, 0) / Math.max(1, part.length);
-});
+/** How much bass there is in `long` beats of the song. */
+function heavy(from: number, long: number) {
+  const size = long * 60 / song.bpm * 30, at = from / long * size, part = [...song.bass.slice(Math.max(0, Math.floor(at)), Math.floor(at + size))];
+  return part.reduce((sum, level) => sum + parseInt(level, 36) / 35, 0) / size;
+}
+/** The beats where the bass comes back after a long silence. */
+const returns: number[] = [];
+for (let i = 0, heard = 0; i < song.bass.length; i++) {
+  if (parseInt(song.bass[i], 36) < 18) continue;
+  if (i - heard > 240) returns.push(i / 30 * song.bpm / 60);
+  heard = i;
+}
+// His arm is at the top this far into the round. So that it gets there with the
+// bass, he counts his rounds from it, from three rounds ahead.
+const up = 2.4;
+const counts = [0, ...returns.map(at => at - up - 3 * round)];
+const counted = (beat: number) => counts.findLast(from => from <= beat) ?? 0;
 
 /** How full the song is, two bars at a time. */
-const fullness = Array.from({ length: Math.ceil(song.bass.length / 30 * song.bpm / 60 / long) }, (_, k) => {
-  const size = long * 60 / song.bpm * 30, part = [...song.bass.slice(Math.floor(k * size), Math.floor((k + 1) * size))];
-  return part.reduce((sum, level) => sum + parseInt(level, 36) / 35, 0) / size;
-});
+const fullness = Array.from({ length: Math.ceil(song.bass.length / 30 * song.bpm / 60 / long) }, (_, k) => heavy(k * long, long));
 /** What dancer `i` does in these two bars. The song is built in fours of them, and
     so is this. Most of the time they sway, and they take turns doing more. Only when
     the bass comes back do they both. */
@@ -288,13 +297,13 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     let speed = tempo * (lively ? .6 : .22);
     if (beat !== null) {
       // Into the beat again from wherever he was, without jumping there.
-      const off = ((beat - .04 - place) % round + round * 1.5) % round - round / 2;
+      const off = ((beat - counted(beat) - .04 - place) % round + round * 1.5) % round - round / 2;
       speed = tempo + Math.max(.3 - tempo, Math.min(2.5, off * 4));
     }
     place += speed * dt;
     if (place >= round) {
       place %= round;
-      lively = beat !== null && (bass[Math.round(beat / round)] ?? 0) > .3;
+      lively = beat !== null && (heavy(beat, round) > .3 || returns.some(at => at > beat && at < beat + round / 2));
     }
     if (before > place && beat === null) lively = false;
     // The records run while the song does, and take a moment to stop. The one

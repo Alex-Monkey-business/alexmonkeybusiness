@@ -555,7 +555,7 @@ export async function start() {
     ctx.restore();
   }
 
-  const veil = (q: number) => ease(.28, .49, q) * (1 - ease(.52, .86, q));
+  const veil = (q: number) => ease(.34, .485, q) * (1 - ease(.495, .7, q));
 
   /** Everything he leaves behind stays where it is in the snow. */
   function ride(q: number) {
