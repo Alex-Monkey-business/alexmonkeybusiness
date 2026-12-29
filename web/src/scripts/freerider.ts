@@ -1,5 +1,5 @@
 import film from '../data/freerider.json';
-import type { Painting } from './warp';
+import { createLate } from './late';
 
 // Once the man from the desk has ridden away, one freerider comes over the
 // ridge. He turns down the sunlit face, spins all the way round off an edge and
@@ -34,79 +34,43 @@ const course = path[path.length - 1].map((at, i) => (at - path[path.length - 6][
 const snowEnds = 526;
 const latest = (pictures: Picture[], n: number) => pictures.findLast(([own]) => own <= n);
 
+/** Where he is on the snow, in the poster's coordinates. In the air that is the
+    straight line from the lip to where he lands. */
+function ground(out: number) {
+  const n = picture(out), after = path.length - (last - landed), on = Math.max(0, out - beats[3][0]) * (last - landed) / (beats[3][0] - beats[2][0]);
+  const point = (i: number) => path[Math.max(0, Math.min(path.length - 1, i))], low = Math.floor(n);
+  const between = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] - v) * t);
+  const [x, y] = n <= lip ? between(point(low), point(Math.min(lip, low + 1)), n - low)
+    : n < landed ? between(point(lip), point(after), (n - lip) / (landed - lip))
+    : between(point(after + low - landed), point(after + low - landed + 1), n - low);
+  return [ridgeX + (x + course[0] * on - ridgeX) * size, ridgeY + (y + course[1] * on - ridgeY) * size];
+}
+/** Where a calm camera points to have him in the picture: it does not mind the
+    single turns, and is under way before he is. */
+export function followed(out: number) {
+  const steps = 12, reach = .34, sum = [0, 0];
+  let all = 0;
+  for (let i = -steps; i <= steps; i++) {
+    const weight = 1 + Math.cos(Math.PI * i / (steps + 1)), [x, y] = ground(out + reach * i / steps);
+    sum[0] += x * weight;
+    sum[1] += y * weight;
+    all += weight;
+  }
+  return sum.map(v => v / all);
+}
+
 export function createFreerider(ctx: CanvasRenderingContext2D, ready: () => void) {
-  let lit: Painting | undefined, asked = false, turned = 0, tries = 0, came = 0;
-  let relit = (painting: Painting, _kind: 'rider') => painting;
-
-  /** When there is nothing else to do. Safari has no such thing, so it waits a little. */
-  const idle = () => new Promise<void>(go => 'requestIdleCallback' in window ? requestIdleCallback(() => go(), { timeout: 1500 }) : setTimeout(go, 60));
-  /** Drawn once out of sight, so the first time in sight is like all the others. */
-  const warm = (painting: Painting) => ctx.drawImage(painting, 0, 0, 1, 1, -9, -9, 1, 1);
-
-  function load() {
-    if (asked) return;
-    asked = true;
-    void prepare();
-  }
-
-  /** Fetches the sheet and has it painted and in place before he is needed. It
-      is big, so only the one in use is kept: in another light it is read again. */
-  async function prepare() {
-    const turn = ++turned, small = ctx.canvas.width < 1300;
-    lit = undefined;
-    let image: ImageBitmap;
-    try {
-      // Unpacked off the main thread, so the scroll never waits for it.
-      const answer = await fetch(`/assets/fri/freerider${small ? '-small' : ''}.webp?1`);
-      image = await createImageBitmap(await answer.blob());
-    } catch {
-      // The net may be back in a while.
-      if (turn === turned && ++tries < 4) setTimeout(() => {
-        if (turn !== turned) return;
-        asked = false;
-        ready();
-      }, 4000);
-      return;
-    }
-    await idle();
-    if (turn !== turned) return image.close();
-    const plain = document.createElement('canvas');
-    plain.width = image.width;
-    plain.height = image.height;
-    plain.getContext('2d')!.drawImage(image, 0, 0);
-    image.close();
-    warm(plain);
-    await idle();
-    if (turn !== turned) return;
-    const done = relit(plain, 'rider');
-    if (done !== plain) {
-      // The graphics card holds on to the last thing it painted. Make that a dot.
-      plain.width = plain.height = 1;
-      const dot = document.createElement('canvas');
-      dot.width = dot.height = 1;
-      relit(dot, 'rider');
-      await idle();
-      if (turn !== turned) return;
-      warm(done);
-    }
-    lit = done;
-    came = performance.now();
-    ready();
-  }
-
+  const sheets = createLate(ctx, ready, 'freerider', 'rider');
   return {
-    load,
-    relight(light: typeof relit) {
-      relit = light;
-      if (asked) void prepare();
-    },
-    /** If he came late he fades in, and that takes a few pictures. */
-    get arriving() { return !!lit && performance.now() - came < 400; },
+    load: sheets.load,
+    relight: sheets.relight,
+    get arriving() { return sheets.arriving; },
     /** `out` is how far he has come, in screens scrolled. The canvas must be in
         the poster's coordinates, with `scale` pixels to each. */
     draw(out: number, scale: number) {
-      if (!lit || out <= 0) return;
-      const sheet = lit, n = picture(out), on = Math.max(0, out - beats[3][0]) * (last - landed) / (beats[3][0] - beats[2][0]), k = sheet.width / wide, seen = clamp((performance.now() - came) / 350);
+      const sheet = sheets.painting;
+      if (!sheet || out <= 0) return;
+      const n = picture(out), on = Math.max(0, out - beats[3][0]) * (last - landed) / (beats[3][0] - beats[2][0]), k = sheet.width / wide, seen = sheets.seen;
       const near = Math.max(1, Math.min(1.25, 1.75 / scale)) / size;
       ctx.save();
       ctx.imageSmoothingQuality = 'high';
@@ -114,12 +78,15 @@ export function createFreerider(ctx: CanvasRenderingContext2D, ready: () => void
       ctx.translate(ridgeX, ridgeY);
       ctx.scale(size, size);
       ctx.translate(-ridgeX, -ridgeY);
+      // By the time we look at the hut the wind has filled his tracks.
+      const filled = 1 - clamp((out - away + .3) / .6);
       /** A line pressed into the snow, thin enough to belong to the distance. */
       const pressed = (points: number[][]) => {
+        if (!filled) return;
         for (const [color, broad, alpha] of groove) {
           ctx.strokeStyle = color;
           ctx.lineWidth = broad * near;
-          ctx.globalAlpha = alpha * seen;
+          ctx.globalAlpha = alpha * seen * filled;
           ctx.beginPath();
           for (const [x, y] of points) ctx.lineTo(x, y);
           ctx.stroke();

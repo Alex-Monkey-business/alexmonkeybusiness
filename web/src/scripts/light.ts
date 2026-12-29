@@ -10,7 +10,7 @@ export const bulbs = [[414, 473], [559, 456], [718, 440], [848, 424], [947, 399]
 export type Hour = 'day' | 'evening' | 'night';
 type Stops = [number, string][];
 export type Kind = keyof typeof kinds;
-const kinds = { mountain: 0, ridge: .25, trees: 1, desk: 2, fingers: 3, skis: 4, rider: 4.7, figure: 5, hut: 5.2, crowd: 5.3, host: 5.4, box: 6, paper: 7 };
+const kinds = { mountain: 0, face: .05, ridge: .25, trees: 1, desk: 2, fingers: 3, skis: 4, rider: 4.7, figure: 5, hut: 5.2, crowd: 5.3, host: 5.4, box: 6, paper: 7 };
 
 interface Mood {
   sky: Stops; ground: Stops; lit: Stops; shade: Stops; branch: Stops; glow: Stops;
@@ -68,7 +68,8 @@ void main() {
     return;
   }
   if (kind < .5) {
-    vec2 p = uv * vec2(1672, 941);
+    // The face of the mountain is also painted on its own, larger.
+    vec2 p = kind > .01 && kind < .1 ? vec2(430, 110) + uv * vec2(700, 600) : uv * vec2(1672, 941);
     float sun = min(1., 1.1 * smoothstep(-.06, .16, c.r - c.b) * smoothstep(.25, .6, l));
     if (night < .5) sun *= .12 + .88 * (1. - smoothstep(405., 560., p.y));
     vec3 snow = ramp(0., l);
@@ -120,7 +121,7 @@ void main() {
           // Bare skin is light already, and only gets warmer.
           float skin = smoothstep(.12, .26, c.r - c.b) * smoothstep(.36, .5, l);
           o += rim(vec2(9. * side, -2) * px) * mix(vec3(1, .5, .16) * (.22 + .75 * l), vec3(.2, .05, -.06), skin);
-          o += rim(vec2(-7. * side, -3) * px) * vec3(.2, .36, .95) * (.2 + .5 * l) * (1. - .7 * skin);
+          o += rim(vec2(-5. * side, -2) * px) * vec3(.14, .3, .8) * (.1 + .4 * l) * (1. - .7 * skin);
         }
       }
       else {
