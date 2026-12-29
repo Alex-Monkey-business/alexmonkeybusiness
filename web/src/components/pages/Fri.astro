@@ -3,6 +3,7 @@ import '@fontsource-variable/archivo/standard.css';
 import '@fontsource-variable/archivo/standard-italic.css';
 import titleFont from '@fontsource-variable/archivo/files/archivo-latin-standard-italic.woff2?url';
 import BoomBox from '../BoomBox.astro';
+import SignPost from '../SignPost.astro';
 import DjButton from '../DjButton.astro';
 import LightSwitch from '../LightSwitch.astro';
 import DeskDetails from '../DeskDetails.astro';
@@ -74,6 +75,7 @@ const card = new URL('/brand/social-card-fri.jpg?v=2', Astro.site).href;
           </svg>
           {english ? 'Scroll in' : 'Scroll inn'}
         </a>
+        <SignPost english={english} />
         <DjButton english={english} />
         <footer>
           <h2>{english
