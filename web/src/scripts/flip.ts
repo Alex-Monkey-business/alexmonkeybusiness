@@ -1,49 +1,46 @@
+import film from '../data/backflip.json';
 import { impact, give, sink, move, land, stance } from './backflip';
 import { createLate } from './late';
 import type { Painting } from './warp';
 
-// The man from the desk, painted in every picture of his backflip. Each picture is
-// turned back until his skis are level, so the scroll alone decides how far round
-// he is: the angle picks the picture, and turns it by exactly as much.
-const across = 5, cell = [684, 500], middle = [350, 262];
-const turned = [0, 6.1, 13.7, 22.3, 32.1, 43.3, 55.4, 68.1, 81.4, 95.1, 109, 123.3, 138.2, 153.1, 168.1, 183.1, 198.2, 212.9, 227.3, 241.2,
-  254.8, 268.3, 281.5, 294.4, 306.9, 318.7, 329.5, 339.2, 347.6, 354.1, 357.8];
-const rows = Math.ceil(turned.length / across);
-// One pixel of a picture, and from his weight down to his skis, in his own size.
-const pixel = 1.08 / 668, sole = 200 * pixel;
+// The man from the desk, painted in every picture of his backflip. He comes off the
+// lip laid out in a long bow, is at his full length upside down, and gathers himself
+// for the snow. In the pictures his skis always lie level: the scroll alone decides
+// how far round he is, and which picture he has come to.
+const { ski, wide, at, cells } = film;
+// One pixel of the sheet, in his own size, and from his weight down to his skis as he lands.
+const pixel = 1.08 / ski, sole = -cells[cells.length - 1][7];
 
 type Pose = ReturnType<typeof move>;
 type Puppet = (pose: Pose, x: number, y: number, size: number) => void;
 
 export function createFlip(ctx: CanvasRenderingContext2D, ready: () => void, puppet: () => Puppet) {
-  const sheet = createLate(ctx, ready, 'backflip', 'airborne');
+  const sheet = createLate(ctx, ready, 'backflip', 'airborne', 3);
   // He is not swapped for the other in the middle of the air.
   let shown: Painting | undefined, drawn = -1e6;
 
-  function picture(k: number, alpha: number) {
-    const wide = shown!.width / across, high = shown!.height / rows;
-    ctx.globalAlpha = alpha;
-    ctx.drawImage(shown!, k % across * wide, Math.floor(k / across) * high, wide, high, -middle[0], -middle[1], cell[0], cell[1]);
-  }
-  /** With his weight at x, y. `down` is how far his legs have given. */
-  function draw(pose: Pose, x: number, y: number, size: number, down = 0) {
+  /** `u` is how far he has come in the flight, with his weight at x, y, and `down` how
+      far his legs have given. */
+  function draw(u: number, pose: Pose, x: number, y: number, size: number, down = 0) {
     const now = performance.now(), next = sheet.painting;
     if (!next || !shown || now - drawn > 250) shown = next;
-    else if (shown.width < 2) shown = next;
     drawn = now;
     if (!shown) return puppet()(pose, x, y, size);
-    const angle = Math.max(0, pose.ski), at = Math.min(angle, turned[turned.length - 1]);
-    const k = Math.max(0, turned.findLastIndex(t => t <= at)), rest = k + 1 < turned.length ? (at - turned[k]) / (turned[k + 1] - turned[k]) : 0;
+    const time = Math.max(at[0], Math.min(at[at.length - 1], .02 + .95 * u)), last = at.length - 2;
+    let k = 0;
+    while (k < last && at[k + 1] <= time) k++;
+    const rest = (time - at[k]) / (at[k + 1] - at[k]), scale = shown.width / wide;
+    const between = (i: number) => cells[k][i] + (cells[k + 1][i] - cells[k][i]) * rest;
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(angle * Math.PI / 180);
+    ctx.rotate(pose.ski * Math.PI / 180);
     ctx.scale(size * pixel, size * pixel);
-    // His knees take the landing, and his skis stay where they are.
-    ctx.translate(0, 200);
+    // From here on his skis are at 0. His knees take the landing.
+    ctx.translate(-between(6), -between(7));
     ctx.scale(1 + .03 * down, 1 - .1 * down);
-    ctx.translate(0, -200);
-    picture(k, 1);
-    if (rest > .02) picture(k + 1, rest);
+    // The nearest picture, whole. Two at once would show him twice when the scroll stops.
+    const [left, top, w, h, dx, dy] = cells[rest < .5 ? k : k + 1];
+    ctx.drawImage(shown, left * scale, top * scale, w * scale, h * scale, dx, dy, w, h);
     ctx.restore();
   }
 
@@ -52,7 +49,7 @@ export function createFlip(ctx: CanvasRenderingContext2D, ready: () => void, pup
     relight: sheet.relight,
     draw,
     /** From his weight down to the snow, as a share of his size. */
-    stance: (pose: Pose) => shown ? sole : stance(pose),
+    stance: (pose: Pose) => shown ? sole * pixel : stance(pose),
   };
 }
 export { impact, give, sink, move, land };

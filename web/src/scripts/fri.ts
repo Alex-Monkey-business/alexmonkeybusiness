@@ -466,7 +466,9 @@ export async function start() {
       down with him, so the snow rises to meet him along his own line. */
   function height(u: number) {
     const size = reach(), top = landing()[1] - size * (flipper.stance(move(1)) + .33);
-    return top + (h * .74 - top) * Math.max(0, 1 - u) ** 2.2 + size * .2 * ease(.6, 1.4, u);
+    // Upside down at his full length he needs room for his skis above him.
+    const long = size * (portrait ? .04 : .15) * ease(.12, .4, u) * (1 - ease(.6, .95, u));
+    return top + long + (h * .74 - top) * Math.max(0, 1 - u) ** 2.2 + size * .2 * ease(.6, 1.4, u);
   }
 
   /** Where the snow under him is in the picture. He falls on a gravity arc
@@ -512,7 +514,7 @@ export async function start() {
   function flip(u: number) {
     const size = reach(), x = pass(u);
     shadow(x, floor(u), .5 - .1 * u, .3 * ease(.6, 1, u));
-    flipper.draw(move(u), x, height(u), size * mix(.88, 1, u));
+    flipper.draw(u, move(u), x, height(u), size * mix(.88, 1, u));
   }
 
   // Two grooves pressed into the painted snow, in the colours of the tracks
@@ -580,7 +582,7 @@ export async function start() {
       ctx.rect(-w * 2, -h * 3, w * 4, h * 3);
       ctx.restore();
       ctx.clip();
-      flipper.draw(pose, x, y + size * (deep - flipper.stance(pose)), size, give(e));
+      flipper.draw(1 + e, pose, x, y + size * (deep - flipper.stance(pose)), size, give(e));
       ctx.restore();
       ctx.save();
       ctx.translate(x, y);
