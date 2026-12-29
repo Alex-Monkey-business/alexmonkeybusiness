@@ -2,7 +2,8 @@ import song from '../data/beat.json';
 import gestures from '../data/dance.json';
 import { sketch } from '../data/hut.json';
 import { cloudlet, sequence } from './powder';
-import { bulbs, type Kind } from './light';
+import { createBlackout } from './blackout';
+import { bulbs, type Hour, type Kind } from './light';
 import { lull } from './lull';
 import type { Painting } from './warp';
 
@@ -339,12 +340,13 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
       await frame();
     }
   }
-  let stale = 0, shadow = '';
+  let stale = 0, shadow = '', hour: Hour = 'day';
   /** `here` is whether the hut is in the picture. Otherwise it can wait until
       the light has turned where you are. */
-  function relight(next: typeof paint, snow: string, late: boolean, shade: string, here: boolean) {
+  function relight(next: typeof paint, snow: string, at: Hour, shade: string, here: boolean) {
     paint = next;
-    dark = late;
+    hour = at;
+    dark = at !== 'day';
     flake = snow;
     glow = dark ? .4 : .14;
     shadow = shade;
@@ -358,6 +360,7 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
       on in the meantime. */
   function forget() {
     before ||= !!hut && !!dj && !!table;
+    blackout.forget();
     speakers = hut = table = dj = crowd = rough = stood = hung = undefined;
     sheets = 0;
     moves = {};
@@ -381,6 +384,9 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     if (!(hut && table && dj && crowd && speakers)) void prepare();
   }
 
+  // How dark the hut is: 1 while nobody plays, 0 when the party is on.
+  const blackout = createBlackout(ctx);
+  let out = 0, dimming = false;
   let groove = 0, last = 0, fell = -1e6;
   /** The bass is back, and the roof lets go of some snow. */
   function hit(force: number) {
@@ -445,18 +451,24 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     ctx.restore();
     ctx.drawImage(table!, x - 7, 20, 14, 13, x - 7, 20, 14, 13);
   }
-  /** The record comes up off the deck a little, and leaves its shadow behind. */
-  function lifted(x: number, angle: number, up: number) {
-    const wide = 104, high = 23;
+  /** The record comes up off the deck, and leaves its shadow behind: a little when
+      somebody points at it, and well up in the air, where it turns slowly in the lamp,
+      while the hut waits for somebody to play it. */
+  function lifted(x: number, angle: number, up: number, afloat: number) {
+    const wide = 104, high = 23, time = performance.now() / 1000, calm = still();
     const disc = (y: number) => {
       ctx.beginPath();
       ctx.ellipse(x, y, wide, high, 0, 0, TAU);
     };
     ctx.save();
-    ctx.fillStyle = `rgba(6, 6, 16, ${.75 * Math.min(1, up * 3)})`;
+    ctx.fillStyle = `rgba(6, 6, 16, ${.8 * Math.min(1, Math.max(up * 3, afloat))})`;
     disc(29);
     ctx.fill();
-    ctx.translate(0, -26 * up);
+    ctx.translate(x, 29);
+    ctx.translate(0, -26 * up * (1 - afloat) - afloat * (100 + 10 * up + (calm ? 0 : 5 * Math.sin(time * 1.5))));
+    ctx.rotate(afloat * (calm ? -.12 : -.11 + .035 * Math.sin(time * .9)));
+    ctx.scale(1, 1 + .6 * afloat);
+    ctx.translate(-x, -29);
     // Its edge, seen from the front.
     ctx.fillStyle = '#17131a';
     disc(32);
@@ -464,10 +476,18 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     disc(29);
     ctx.clip();
     ctx.drawImage(table!, x - wide, 0, wide * 2, 60, x - wide, 0, wide * 2, 60);
-    record(x, angle);
+    record(x, angle + (calm ? 0 : afloat * time * .9));
+    if (afloat) {
+      // The lamp on the grooves.
+      const shine = ctx.createLinearGradient(x - wide, 14, x + wide, 44);
+      for (const [at, alpha] of [[.28, 0], [.42, .5], [.56, 0]]) shine.addColorStop(at, `rgba(255, 222, 165, ${alpha * afloat})`);
+      ctx.fillStyle = shine;
+      ctx.fillRect(x - wide, 0, wide * 2, 60);
+    }
     ctx.restore();
   }
   function host(narrow: boolean, lift: number) {
+    const afloat = smooth(out * 1.6 - .6);
     // Further in than the dancers, so a little smaller than they are.
     const scale = booth.width / decks.wide * (narrow ? booth.narrow : booth.wide), quiet = still();
     ctx.save();
@@ -475,12 +495,13 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     ctx.scale(scale, scale);
     ctx.translate(-decks.wide / 2, -decks.foot);
     ctx.drawImage(table!, 0, 0);
-    records.forEach((x, i) => lift && !i ? lifted(x, turned[i], lift) : record(x, turned[i] + i * 2));
+    records.forEach((x, i) => (lift || afloat) && !i ? undefined : record(x, turned[i] + i * 2));
     const at = Math.min(119, Math.floor(place * 12)), n = quiet ? 120 : lively ? at : 120 + (at >> 1);
     if (dj) {
       const size = dj.width / film.width / film.across, wide = film.width * size, high = film.height * size;
       ctx.drawImage(dj, n % film.across * wide, Math.floor(n / film.across) * high, wide, high, film.x, film.y, film.w, film.h);
     } else ctx.drawImage(stood!.host, film.x, film.y, film.w, film.h);
+    if (lift || afloat) lifted(records[0], turned[0], lift, afloat);
     ctx.restore();
   }
 
@@ -514,7 +535,8 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
 
   /** The lamps breathe with the bass, just enough to feel it. */
   function lamps(thump: number) {
-    const force = glow + .3 * thump;
+    const force = (glow + .3 * thump) * (1 - out);
+    if (force < .01) return;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const warm = ctx.createRadialGradient(883, 560, 20, 883, 600, 330);
@@ -714,6 +736,13 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
       tip[0] += rest * part * tips[0][n];
       tip[1] += rest * part * tips[1][n];
     }
+    if (out) {
+      // Less light from the hatch on her as well.
+      c.globalCompositeOperation = 'source-atop';
+      c.globalAlpha = 1;
+      c.fillStyle = `rgba(10, 6, 40, ${(dark ? .36 : .1) * out})`;
+      c.fillRect(room.x, room.y, room.width, room.height);
+    }
     return { canvas, tip };
   }
   /** The film has the swing and the arms. The knees give a little on every beat,
@@ -762,10 +791,14 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
 
   const arriving = () => !still() && performance.now() - Math.max(roughed, ...came) < 600;
   /** The whole party, standing at `x`, `y`. */
-  function draw(x: number, y: number, scale: number, music: Music, narrow: boolean, nearer: Nearer, lift = 0) {
+  function draw(x: number, y: number, scale: number, music: Music, narrow: boolean, nearer: Nearer, lift = 0, quiet = false) {
     if (stale) void prepare();
     if (!hut && !rough) return;
     const now = performance.now(), dt = Math.min(.05, (now - last) / 1000), { beat, thump } = music;
+    // Out over a second. On again faster, but not all at once.
+    if (still() || now - last > 500) out = quiet ? 1 : 0;
+    else out = Math.max(0, Math.min(1, out + dt / (quiet ? 1.1 : -1.25)));
+    dimming = out !== (quiet ? 1 : 0);
     last = now;
     if (arriving()) groove = 0;
     groove += ((beat === null ? 0 : 1) - groove) * (1 - Math.exp(-dt * 5));
@@ -788,6 +821,11 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     ctx.globalAlpha = seen(came[0]);
     if (hut) ctx.drawImage(hut, 0, 0);
     ctx.globalAlpha = 1;
+    if (hut && out) {
+      // They come on from him and outwards, and go out together.
+      const on = 1 - out;
+      blackout.draw(hut, hour, quiet ? smooth(out) : smooth(out * 1.5), i => quiet ? 0 : smooth((on - Math.abs(i - 3.6) * .16) * 6));
+    }
     if (hut) lamps(still() ? 0 : thump);
     ctx.globalAlpha = seen(Math.max(came[1], came[2]));
     if (table && (dj || stood)) host(narrow, lift);
@@ -802,7 +840,7 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     ctx.globalCompositeOperation = dark ? 'source-over' : 'soft-light';
     ctx.translate(115, -10);
     ctx.scale(1, .3);
-    const spill = ctx.createRadialGradient(0, 0, 30, 0, 0, 430), force = dark ? .42 + .1 * thump : .5 + .15 * thump;
+    const spill = ctx.createRadialGradient(0, 0, 30, 0, 0, 430), force = (dark ? .42 + .1 * thump : .5 + .15 * thump) * (1 - .7 * out);
     for (const [at, alpha] of [[0, 1], [.35, .66], [.7, .2], [1, 0]]) spill.addColorStop(at, `rgba(${dark ? '236, 150, 84' : '255, 140, 40'}, ${force * alpha})`);
     ctx.fillStyle = spill;
     ctx.fillRect(-430, 0, 860, 430);
@@ -830,6 +868,6 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     get stands() { return !!(hut || rough); },
     /** The hut as it is painted right now. */
     get painting() { return hut; },
-    get arriving() { return arriving(); },
+    get arriving() { return arriving() || dimming; },
   };
 }

@@ -319,7 +319,6 @@ export async function start() {
   const afterski = createAfterski(ctx, request, () => reduce.matches);
   const rave = createRave(ctx, () => reduce.matches);
   const party = controls.querySelector<HTMLButtonElement>('.play-dj')!;
-  const hint = controls.querySelector<HTMLElement>('.sound-hint')!;
   let atDesk = false, atHut = false;
   let first: ReturnType<typeof createRider>;
   let second: ReturnType<typeof createBackflip> | undefined;
@@ -384,7 +383,7 @@ export async function start() {
     typing.relight(sheet => light.on(sheet, 'fingers'));
     box.relight(part => light.on(part, 'box'), light.snow('#fff8ec'), light.hour === 'night' ? '#a99a9c' : '#f7e2bf');
     // The same light again, with sharper paintings, is nothing new to these two.
-    if (lit !== light.hour) afterski.relight(light.on, light.snow('#fff6e6'), light.hour !== 'day', light.snow('#5f73cc'), atHut);
+    if (lit !== light.hour) afterski.relight(light.on, light.snow('#fff6e6'), light.hour, light.snow('#5f73cc'), atHut);
     // Both riders are cut from the paintings, so they have to be cut again.
     first = createRider(ctx, skier, lining => light.on(lining, 'figure'));
     second = undefined;
@@ -804,11 +803,9 @@ export async function start() {
     woods(w * .5 - dx * 4, under, back);
     rave.trees(w * .5 - dx * 4 - back * .52, under - back * .97 / 3, back);
     const nearer = depth / (depth - .5);
-    afterski.draw(hutX, hutY, unit, box, portrait, { scale: nearer, down: h * (portrait ? .155 : .2) / full * (nearer - 1), middle: portrait ? 115 : 60 }, raised);
+    afterski.draw(hutX, hutY, unit, box, portrait, { scale: nearer, down: h * (portrait ? .155 : .2) / full * (nearer - 1), middle: portrait ? 115 : 60 }, raised, box.quiet);
     rave.rim(afterski.painting);
     party.style.transform = `translate(${hutX + target.x * unit}px,${hutY + target.y * unit}px) translate(-50%, -50%)`;
-    // On the wall under the counter, in front of him.
-    hint.style.transform = `translate(${hutX + target.x * unit}px,${hutY - 122 * unit}px) translate(-50%, -50%)`;
     party.style.width = Math.max(44, target.width * unit) + 'px';
     party.style.height = Math.max(44, target.height * unit) + 'px';
     if (!tv.on) {
