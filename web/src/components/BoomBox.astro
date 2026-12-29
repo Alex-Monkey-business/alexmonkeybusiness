@@ -17,6 +17,7 @@ const { english } = Astro.props;
     font: inherit;
     font-weight: 750;
     letter-spacing: inherit;
+    word-spacing: .14em;
     cursor: pointer;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
@@ -33,5 +34,5 @@ const { english } = Astro.props;
     text-shadow: 0 0 2px #081939aa, 0 1px 8px #08193999;
   }
   .stop-music:hover { text-decoration: underline; text-underline-offset: 4px; }
-  button:focus-visible { outline: 3px solid #ff631b; outline-offset: 2px; }
+  button:focus-visible { outline: 3px solid #ff631b; outline-offset: 2px; box-shadow: 0 0 0 8px #0a1440; }
 </style>

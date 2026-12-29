@@ -60,7 +60,10 @@ void main() {
 
 export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void, still: () => boolean, dropped: (force: number) => void) {
   const play = document.querySelector<HTMLButtonElement>('.play-box')!;
+  const party = document.querySelector<HTMLButtonElement>('.play-dj')!;
+  const hint = document.querySelector<HTMLElement>('.sound-hint')!;
   const hush = document.querySelector<HTMLButtonElement>('.stop-music')!;
+  const page = document.querySelector<HTMLElement>('main')!;
   const audio = new Audio();
   audio.preload = 'none';
   audio.loop = true;
@@ -90,26 +93,144 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
     if (plain.cone) cone = paint(plain.cone);
   }
 
+  const tape = '/assets/fri/musikk/alexmonkeybusiness.mp3';
+  // The song also starts on its own at the hut. `visiting`: it did, and goes out
+  // again when you leave. `declined`: somebody has turned it off, so it stays off.
+  let there = false, visiting = false, declined = false, leaving = false, fade = 0;
+  /** Bring the sound up or down, over a second or so. An iPhone has its own
+      hand on the volume, so there it only starts and stops. */
+  function volume(to: number, seconds: number, done?: () => void) {
+    clearInterval(fade);
+    const from = audio.volume, began = performance.now();
+    if (from === to) return done?.();
+    fade = window.setInterval(() => {
+      const t = Math.min(1, (performance.now() - began) / 1000 / seconds);
+      audio.volume = from + (to - from) * t;
+      if (t < 1 && Math.abs(audio.volume - from - (to - from) * t) < .01) return;
+      clearInterval(fade);
+      done?.();
+    }, 40);
+  }
+  /** Somebody asked for it. Then it is theirs, wherever on the page they go. */
+  function start() {
+    visiting = declined = leaving = false;
+    if (!audio.src || audio.error) audio.src = tape;
+    volume(1, .3);
+    audio.play().catch(changed);
+  }
+  function stop() {
+    declined = true;
+    visiting = leaving = false;
+    clearInterval(fade);
+    audio.pause();
+  }
+  let tabbed = false;
+  for (const event of ['keydown', 'wheel', 'pointerdown']) {
+    addEventListener(event, e => { tabbed = e instanceof KeyboardEvent && (e.key === 'Tab' || (tabbed && e.key === 'Shift')); }, { passive: true });
+  }
+  /** You are at the hut, or not any more. */
+  function visit(now: boolean) {
+    if (now === there) return;
+    there = now;
+    if (!now) {
+      wait(false);
+      if (!visiting || audio.paused) return;
+      leaving = true;
+      return volume(0, 1.2, () => {
+        audio.pause();
+        audio.volume = 1;
+        leaving = visiting = false;
+      });
+    }
+    if (leaving) {
+      leaving = false;
+      return volume(1, .8);
+    }
+    if (declined || (!audio.paused && !audio.error)) return tell();
+    // Tabbed here, on the way through the page. That is not asking for a song.
+    if (tabbed) return wait(true);
+    if (!audio.src || audio.error) audio.src = tape;
+    visiting = true;
+    audio.volume = 0;
+    audio.play().then(() => {
+      if (visiting && !leaving) volume(1, 1.6);
+    }, error => {
+      visiting = false;
+      audio.volume = 1;
+      // No sound before somebody has touched the page. Then the first touch will do.
+      if (error.name === 'NotAllowedError' && there && !declined) wait(true);
+      changed();
+    });
+  }
+  // What the browser and the page do with the keys themselves.
+  const busy = /^(Tab|Escape|Shift|Control|Alt|Meta|CapsLock|Arrow.*|Page.*|Home|End| |F\d+|Audio.*|Media.*)$/;
+  function touched(event: Event) {
+    if (event instanceof KeyboardEvent && (busy.test(event.key) || event.metaKey || event.ctrlKey || event.altKey)) return;
+    if (event.target instanceof Element && event.target.closest('a, button, input, dialog')) return;
+    start();
+  }
+  /** The words by the DJ. Once you have stopped him they say how to start him
+      again, but then only he and they will do, not a tap anywhere. */
+  function tell() {
+    hint.classList.toggle('on', there && audio.paused && (waiting || declined));
+  }
+  let waiting = false;
+  function wait(on: boolean) {
+    waiting = on;
+    tell();
+    // An iPhone only makes a click of a tap when something inside the page
+    // listens for it. The document itself does not count.
+    for (const [event, where] of [['click', page], ['keydown', document]] as const) {
+      if (on) where.addEventListener(event, touched);
+      else where.removeEventListener(event, touched);
+    }
+  }
+
   function changed() {
     // Asked to play is not the same as playing: wait for the sound to arrive.
     const on = !audio.paused && !audio.ended && !audio.error;
     playing = on && audio.readyState > 2;
-    play.setAttribute('aria-pressed', String(on));
+    if (on) wait(false);
+    else tell();
+    for (const button of [play, party]) button.setAttribute('aria-pressed', String(on));
     request();
   }
   for (const event of ['play', 'playing', 'waiting', 'pause', 'error']) audio.addEventListener(event, changed);
-  play.addEventListener('click', () => {
-    if (audio.paused || audio.error) {
-      if (!audio.src || audio.error) audio.src = '/assets/fri/musikk/alexmonkeybusiness.mp3';
-      audio.play().catch(changed);
-    } else audio.pause();
+  // Stopped from the keyboard or the headphones, that also counts.
+  // Safari also says pause when it would not let the song start. That does not.
+  let sounded = false;
+  audio.addEventListener('playing', () => { sounded = true; });
+  audio.addEventListener('pause', () => {
+    if (sounded && there && !leaving && audio.paused && !audio.ended) declined = true;
+    sounded = false;
+    tell();
   });
-  hush.addEventListener('click', () => audio.pause());
+  // The same tape, from either end of the page.
+  for (const button of [play, party]) button.addEventListener('click', () => {
+    if (audio.paused || audio.error || leaving) start();
+    else stop();
+  });
+  hint.addEventListener('click', event => {
+    event.stopPropagation();
+    start();
+  });
+  hush.addEventListener('click', () => {
+    stop();
+    // The button is on its way out. Don't lose your place with it.
+    if (there && hush.matches(':focus-visible')) party.focus({ preventScroll: true });
+  });
   play.addEventListener('pointerenter', e => { hover = e.pointerType === 'mouse'; request(); });
   play.addEventListener('pointerleave', () => { hover = false; request(); });
   // The film has its own sound.
   document.querySelector('.play-film')!.addEventListener('click', () => audio.pause());
-  addEventListener('pagehide', () => audio.pause());
+  addEventListener('pagehide', () => {
+    there = visiting = leaving = false;
+    clearInterval(fade);
+    audio.pause();
+    audio.volume = 1;
+  });
+  // Back again, with the page as it was: then you have just arrived at the hut.
+  addEventListener('pageshow', event => { if (event.persisted) request(); });
 
   function layer(paint: (c: CanvasRenderingContext2D) => void, width = 1536, height = 1024) {
     const canvas = document.createElement('canvas');
@@ -315,6 +436,14 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
   }
 
   return {
+    /** How near the hut you are, from 0 to 1. The song waits until you are there. */
+    near(trip: number) {
+      if (trip > .5 && !audio.src && !declined) {
+        audio.preload = 'metadata';
+        audio.src = tape;
+      }
+      visit(trip > (there ? .8 : .97));
+    },
     /** The whole desk scene. The canvas must be in desk coordinates. */
     draw(desk: Painting, tired: boolean) {
       if (source !== desk) cut(desk);
@@ -322,6 +451,8 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
       man(desk, tired);
       box();
     },
+    /** Follow the song from somewhere the box is out of sight. */
+    follow() { step(performance.now()); },
     /** Paint the box over in another light, and what it kicks up. */
     relight(next: typeof paint, snow: string, reels: string) {
       paint = next;
@@ -348,6 +479,11 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
     },
     /** How far into the song he is, in beats, while it plays. */
     get beat() { return playing && !still() ? clock * bpm / 60 : null; },
+    /** Whether there is sound, even for someone who wants the picture still. */
+    get on() { return playing; },
+    /** The bass right now, and how much has been going on lately. */
+    get thump() { return still() ? 0 : thump; },
+    get energy() { return energy; },
     /** Whether the scene has to be painted again on its own. */
     get moving() { return (playing && !still()) || groove > 0 || crumbs.length > 0; },
   };

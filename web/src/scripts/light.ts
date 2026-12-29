@@ -4,10 +4,13 @@
 import { cast, sequence } from './powder';
 import { createWarp, type Painting } from './warp';
 
+/** The bulbs along the eaves of the hut, in the painting's own pixels. */
+export const bulbs = [[414, 473], [559, 456], [718, 440], [848, 424], [947, 399], [1047, 434], [1165, 450], [1289, 472]];
+
 export type Hour = 'day' | 'evening' | 'night';
 type Stops = [number, string][];
 export type Kind = keyof typeof kinds;
-const kinds = { mountain: 0, ridge: .25, trees: 1, desk: 2, fingers: 3, skis: 4, figure: 5, box: 6, paper: 7 };
+const kinds = { mountain: 0, face: .05, ridge: .25, trees: 1, desk: 2, fingers: 3, skis: 4, rider: 4.7, figure: 5, hut: 5.2, crowd: 5.3, host: 5.4, box: 6, paper: 7 };
 
 interface Mood {
   sky: Stops; ground: Stops; lit: Stops; shade: Stops; branch: Stops; glow: Stops;
@@ -38,6 +41,7 @@ const rows = ['ground', 'lit', 'shade', 'branch', 'glow'] as const;
 
 const paint = `
 uniform float kind, night;
+const vec2 bulbs[8] = vec2[8](${bulbs.map(([x, y]) => `vec2(${x}, ${y})`).join(', ')});
 vec3 ramp(float row, float l) {
   return textureLod(two, vec2((clamp(l, 0., 1.) * 255. + .5) / 256., (row * 4. + 2.) / 20.), 0.).rgb;
 }
@@ -64,7 +68,8 @@ void main() {
     return;
   }
   if (kind < .5) {
-    vec2 p = uv * vec2(1672, 941);
+    // The face of the mountain is also painted on its own, larger.
+    vec2 p = kind > .01 && kind < .1 ? vec2(430, 110) + uv * vec2(700, 600) : uv * vec2(1672, 941);
     float sun = min(1., 1.1 * smoothstep(-.06, .16, c.r - c.b) * smoothstep(.25, .6, l));
     if (night < .5) sun *= .12 + .88 * (1. - smoothstep(405., 560., p.y));
     vec3 snow = ramp(0., l);
@@ -88,10 +93,10 @@ void main() {
     bool seated = kind < 3.5;
     if (night < .5) {
       o = c * vec3(1, .85, .78) + vec3(.02, 0, .05);
-      if (kind < 5.5) o += .55 * rim(vec2(0, 9)) * vec3(1, .6, .31) * (.4 + l);
+      if (kind < 5.5 && (kind < 2.5 || kind > 3.5)) o += .55 * rim(vec2(0, 9)) * vec3(1, .6, .31) * (.4 + l);
     } else {
       o = pow(c, vec3(1.12)) * vec3(.58, .47, .64) + vec3(0, .01, .07) * (.3 + l);
-      if (kind < 5.5) o += .28 * rim(vec2(-.4, 6)) * vec3(.68, .75, 1) * (.3 + l);
+      if (kind < 5.5 && (kind < 2.5 || kind > 3.5)) o += .28 * rim(vec2(-.4, 6)) * vec3(.68, .75, 1) * (.3 + l);
       if (seated) {
         // The screen is the lamp now.
         float reach = pow(bell(length((p - vec2(700, 300)) / vec2(1.15, 1)) / 430.), .35);
@@ -103,6 +108,49 @@ void main() {
         o += bell(length((p - vec2(800, 400)) / vec2(85, 55))) * l * vec3(.55, .72, 1) * .4;
       }
       if (kind > 5.5) o += bell((uv.x * 840. - 437.) / 390.) * bell((uv.y * 600. - 183.) / 150.) * c * vec3(1, .69, .38) * .55;
+    }
+    if (kind > 5.1 && kind < 5.5) {
+      // The lamps in the hut are lit whatever the hour, and he stands in them.
+      // The dancers only catch some of it.
+      if (kind > 5.25) {
+        o = mix(o, c, kind > 5.35 ? .72 : .34);
+        if (kind < 5.35) {
+          // Warm from the hatch on the side that faces it, and the blue of the
+          // evening on the other. The wider pictures stand to the left of it.
+          float side = fract(uv.x * 9.) < .5287 ? 1. : -1., px = float(textureSize(one, 0).x) / 3915.;
+          // Bare skin is light already, and only gets warmer.
+          float skin = smoothstep(.12, .26, c.r - c.b) * smoothstep(.36, .5, l);
+          o += rim(vec2(7. * side, -2) * px) * mix(vec3(1, .5, .16) * (.1 + .85 * l), vec3(.2, .05, -.06), skin);
+          o += rim(vec2(-5. * side, -2) * px) * vec3(.14, .3, .8) * (.1 + .4 * l) * (1. - .7 * skin);
+        }
+      }
+      else {
+        vec3 wide = at(uv, 2.).rgb;
+        float white = smoothstep(.62, .45, range(wide)) * smoothstep(.5, .62, light(wide)) * smoothstep(.62, .5, r) * smoothstep(.36, .5, l);
+        o = mix(o, ramp(0., l), white);
+        float inside = step(545., p.x) * step(p.x, 1252.) * step(478., p.y) * step(p.y, 812.);
+        float lamp = smoothstep(.3, .55, c.r - c.b) * smoothstep(.45, .7, c.r);
+        // White hot in the middle, so they go by where they hang.
+        float bulb = 0.;
+        for (int i = 0; i < 8; i++) bulb = max(bulb, smoothstep(24., 15., distance(p, bulbs[i])));
+        bulb *= smoothstep(.5, .7, l);
+        o = mix(o, c, max(lamp * mix(.75, 1., inside), bulb));
+      }
+    }
+    if (kind > 4.6 && kind < 4.8) {
+      // Somebody in the open, with the snow he throws up. That is lit like the
+      // mountain behind it, and at night it catches more of the moon than what
+      // lies still. In the evening his suit has to stand off a glowing slope.
+      vec3 suit = night > .5 ? c * vec3(.86, .66, .8) + vec3(0, .01, .05) : c * vec3(.92, .52, .52);
+      float sun = smoothstep(-.06, .16, c.r - c.b) * smoothstep(.25, .6, l);
+      vec3 snow = mix(ramp(2., l), ramp(1., l), sun);
+      if (night > .5) snow = mix(snow, ramp(1., 1.), smoothstep(.55, .95, l) * .3) + .02 * smoothstep(.7, .95, l);
+      // In the air it catches the last sun a little better than the slope.
+      else snow = mix(snow, ramp(1., .88) + vec3(0, .08, .09), sun * smoothstep(.76, .94, l));
+      float gear = smoothstep(.36, .28, l) * smoothstep(.17, .1, r);
+      // His skis are dark, and catch a little of the sky.
+      snow = mix(snow, c * (night > .5 ? vec3(.8, .9, 1.45) : vec3(.78, .66, .85)), gear);
+      o = mix(snow, suit, smoothstep(.34, .46, c.r - c.b));
     }
     // What lies in the snow is snow.
     if (kind < 2.5 || (kind > 3.5 && kind < 4.5)) {
@@ -215,10 +263,11 @@ export function createLight() {
     c.restore();
   }
 
-  /** A new sky, `over` pixels past every edge. Gives up if the painted one will do. */
-  function sky(ctx: CanvasRenderingContext2D, w: number, h: number, over = 0) {
+  /** A new sky, `over` pixels past every edge, down to the horizon at `floor` of
+      the height. Gives up if the painted one will do. */
+  function sky(ctx: CanvasRenderingContext2D, w: number, h: number, over = 0, floor = .72) {
     if (!mood) return false;
-    const fall = ctx.createLinearGradient(0, 0, 0, h * .72);
+    const fall = ctx.createLinearGradient(0, 0, 0, h * floor);
     for (const [at, color] of mood.sky) fall.addColorStop(at, color);
     ctx.fillStyle = fall;
     ctx.fillRect(-over, -over, w + 2 * over, h + 2 * over);
@@ -227,7 +276,7 @@ export function createLight() {
   }
 
   /** Stars and a moon, which stay put behind the summit when the camera turns. */
-  function heavens(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, moonX: number, moonY: number) {
+  function heavens(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, moonX: number, moonY: number, whole = 0) {
     if (hour !== 'night') return;
     const t = performance.now() / 1000, unit = Math.max(.8, Math.min(1.5, Math.sqrt(w * h) / 1100));
     ctx.save();
@@ -240,7 +289,9 @@ export function createLight() {
       ctx.arc(px, py, star.r * unit, 0, 7);
       ctx.fill();
     }
-    const r = 21 * unit, mx = x + moonX, my = y + moonY;
+    const r = 21 * unit, mx = x + moonX;
+    // `whole` keeps it from being cut by the top of the picture.
+    const my = y + moonY + whole * Math.max(0, r * 1.7 - y - moonY);
     const halo = ctx.createRadialGradient(mx, my, r * .9, mx, my, r * 9);
     for (const [at, alpha] of [[0, .27], [.12, .17], [.3, .075], [.6, .02], [1, 0]]) halo.addColorStop(at, `rgba(143, 169, 255, ${alpha})`);
     ctx.globalAlpha = 1;
@@ -254,26 +305,6 @@ export function createLight() {
     for (const [ox, oy, size] of [[.3, -.25, .36], [-.36, .3, .26], [.2, .45, .15], [-.3, -.38, .13]]) {
       ctx.beginPath();
       ctx.arc(mx + ox * r, my + oy * r, size * r, 0, 7);
-      ctx.fill();
-    }
-    ctx.restore();
-  }
-
-  /** A rope of climbers on the ridge, on their way up before dawn. In the
-      poster's coordinates. */
-  function climbers(ctx: CanvasRenderingContext2D) {
-    if (hour !== 'night') return;
-    ctx.save();
-    for (const [x, y] of [[890, 239], [893, 260], [890, 278], [883, 298], [879, 323]]) {
-      const lamp = ctx.createRadialGradient(x, y, 0, x, y, 11);
-      lamp.addColorStop(0, 'rgba(255, 122, 20, .7)');
-      lamp.addColorStop(.35, 'rgba(255, 122, 20, .3)');
-      lamp.addColorStop(1, 'rgba(255, 122, 20, 0)');
-      ctx.fillStyle = lamp;
-      ctx.fillRect(x - 11, y - 11, 22, 22);
-      ctx.fillStyle = '#ffe2a0';
-      ctx.beginPath();
-      ctx.arc(x, y, 1.5, 0, 7);
       ctx.fill();
     }
     ctx.restore();
@@ -299,7 +330,7 @@ export function createLight() {
   }
 
   return {
-    able, set, on, glass, sky, heavens, climbers, screen, snow,
+    able, set, on, glass, sky, heavens, screen, snow,
     get hour() { return hour; },
     get cable() { return mood?.cable ?? '#142246'; },
     get dusk() { return mood?.dusk; },
