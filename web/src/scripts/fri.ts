@@ -14,7 +14,7 @@ import { createShow, shot } from './show';
 import { createLate } from './late';
 import { flying } from './lull';
 import edge from '../data/crest.json';
-import { away, createFreerider, followed } from './freerider';
+import { away, createFreerider, followed, linger, progress } from './freerider';
 import { createTyping } from './typing';
 import type { Painting } from './warp';
 import { createWind } from './wind';
@@ -34,7 +34,7 @@ const runOut = 2.4;
 // We stay by the mountain until the freerider has come down it.
 // He takes his time: every picture of him gets this much more scroll.
 const easy = 1.4;
-const watch = .92 + away * (easy - 1);
+const watch = .92 + away * (easy - 1) + linger;
 // He sets off when the powder in the air has thinned out.
 const wait = .25;
 // Out of the picture this many flights after touchdown, behind the powder.
@@ -850,7 +850,7 @@ export async function start() {
       : clamp((scrolled - touchDown) / runOut);
     const trip = still ? (p < .69 ? 0 : 1) : clamp((scrolled - touchDown - runOut - watch) / (length / openingHeight - touchDown - runOut - watch));
     const out = scrolled - touchDown - exit * runOut - wait;
-    outing = still ? 0 : out < 0 ? out : out < away * easy ? out / easy : out - away * (easy - 1);
+    outing = still ? 0 : out < 0 ? out : out < away * easy + linger ? progress(out, easy) : out - away * (easy - 1) - linger;
     close = ease(-.1, .7, outing) * (1 - ease(away - .3, away + .75, outing));
     // The rise sinks further as he runs down behind it, and the hut comes into sight.
     dip = (portrait ? .22 : .3) * ease(-.1, .7, outing) + (portrait ? .2 : .22) * ease(1.35, 2.05, outing);
@@ -1087,7 +1087,7 @@ export async function start() {
     h = canvas.clientHeight;
     const before = length;
     // The show on its own has nothing to scroll, but is as far down the page.
-    length = tv.only ? 14.37 * stage.clientHeight : Math.max(1, main.offsetHeight - controls.clientHeight);
+    length = tv.only ? 15.71 * stage.clientHeight : Math.max(1, main.offsetHeight - controls.clientHeight);
     const turned = w !== wide || Math.abs(length - before) > 2;
     wide = w;
     // The page is as many windows long. In another window, or a phone on its

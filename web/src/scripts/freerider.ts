@@ -17,6 +17,22 @@ const lip = 52, landed = 90, last = 112;
 /** When he is out of the picture, in screens scrolled. By then he has run on
     behind the rise in front of us. */
 export const away = 2.4;
+// In the air the scroll lingers, so the spin can be seen: this many screens more,
+// with a soft way in before the lip and a soft way out once he has landed.
+export const linger = 1.34;
+const [slower, faster, soft] = [1.24, 1.64, .14];
+const eased = (t: number) => t <= 0 ? 0 : t < 1 ? t ** 3 - t ** 4 / 2 : t - .5;
+/** How far he has come after `scrolled` screens, when every picture gets `easy`
+    times its scroll and the ones in the air get more. */
+export function progress(scrolled: number, easy: number) {
+  const spent = (out: number) => out * easy + linger * soft * (eased((out - slower) / soft) - eased((out - faster) / soft)) / (faster - slower);
+  let low = 0, high = away;
+  for (let i = 0; i < 22; i++) {
+    const middle = (low + high) / 2;
+    if (spent(middle) < scrolled) low = middle; else high = middle;
+  }
+  return (low + high) / 2;
+}
 // The film was laid out larger. Drawn in towards the place where he comes over
 // the ridge, everything keeps its shape, its pace and its distance to the snow.
 const [ridgeX, ridgeY] = [905, 276], size = .75;
@@ -60,7 +76,7 @@ export function followed(out: number) {
 }
 
 export function createFreerider(ctx: CanvasRenderingContext2D, ready: () => void) {
-  const sheets = createLate(ctx, ready, 'freerider', 'rider');
+  const sheets = createLate(ctx, ready, 'freerider', 'rider', 3);
   return {
     load: sheets.load,
     relight: sheets.relight,
@@ -104,8 +120,8 @@ export function createFreerider(ctx: CanvasRenderingContext2D, ready: () => void
       if (on) run.push([endX + course[0] * on, endY + course[1] * on]);
       if (n > landed) pressed(run);
       // What he threw up off the edge hangs there for a while.
-      const thrown = n > lip && latest(wake, n);
-      if (thrown) place(thrown, 1 - (n - 62) / 20);
+      const thrown = n >= lip + 2 && (latest(wake, n) ?? wake[0]);
+      if (thrown) place(thrown, 1 - (n - 56) / 14);
       const now = latest(hero, n)!;
       if (!on) place(now);
       else {
