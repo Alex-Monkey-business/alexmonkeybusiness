@@ -40,9 +40,9 @@ vec4 him(vec2 to, bool only) {
 // The ski lies flat in the sheet and is bent here: up at both ends, and with a spring in it.
 // In how: how much it gives, and how much of its face we see.
 vec4 plank(vec2 to, vec2 how) {
-  float s = (to.x - 550. - 18.) / 283., a = abs(s), end = max(0., a - .6) / .4;
+  float s = (to.x - 550. - 18.) / 283., a = abs(s), end = max(0., a - .35) / .65, tip = s < 0. ? 26. : 14.;
   if (a > 1.) return vec4(0);
-  float high = 38. * end * end + how.x * 70. * s * s, lean = (190. * end + how.x * 140. * a) / 283.;
+  float high = tip * end * end + how.x * 32. * s * s, lean = (3.08 * tip * end + how.x * 64. * a) / 283.;
   float face = 60. * how.y * sqrt(1. + lean * lean);
   float y = to.y - 860. - (sole.x + sole.y * (to.x - 588.)) + high - face * .16;
   vec4 edge = board + vec4(1, 1, -2, -2);
