@@ -34,26 +34,26 @@ const round = 10;
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const smooth = (n: number) => { n = clamp(n); return n * n * (3 - 2 * n); };
 
-// Two dancers, their boots 439 down in every picture. `boots` are the soles,
+// Two dancers, their boots 435 down in every picture. `boots` are the soles,
 // from the middle: where, half how long, and how much further in.
 // The two stand side by side on the sheet, each as wide as the dance needs.
-const cell = { widths: [286 / 332 * 288, 191 / 332 * 288], height: 444, foot: 439, across: 8, down: 6 };
+const cell = { widths: [230 / 332 * 288, 205 / 332 * 288], height: 444, foot: 435, across: 9, down: 6 };
 const sheet = (cell.widths[0] + cell.widths[1]) * cell.across;
 // They stand as far from him on either side, clear of the hatch, and on a
 // narrow screen clear of his decks and of the edge of the picture. They have `count` pictures
 // each, and the last leads back to the first: one long sway. It takes `beats`, and
 // `turns` are the pictures where the hips turn, and when. Late at night in an
-// Italian disco nobody hurries. One takes four beats and the other eight, so they
-// drift apart and find each other again. `ahead` is how far into it they begin.
+// Italian disco nobody hurries, so that is three beats each way. One is two beats
+// after the other, and they never turn together. `ahead` is how far into it they begin.
 const dancers = [
-  { wide: [-314, 86], narrow: [-102, 84], size: 1.05, count: 48, beats: 4, turns: [[0, 2], [2, 23.2]],
-    ahead: -.15, bob: .55, still: 32, boots: [[-65, 26, 0], [16, 32, -6]] },
-  { wide: [526, 88], narrow: [356, 88], size: 1.05, count: 48, beats: 8, turns: [[0, 18], [4, 42]],
-    ahead: -1.3, bob: .4, still: 6, boots: [[-35, 34, -5], [47, 23, 0]] },
+  { wide: [-341, 86], narrow: [-117, 84], size: 1.05, count: 54, beats: 6, turns: [[0, 9], [3, 35]],
+    ahead: -.1, bob: .4, still: 22, boots: [[-39, 26, 0], [41, 31, -5]] },
+  { wide: [531, 88], narrow: [360, 88], size: 1.05, count: 54, beats: 6, turns: [[0, 6], [3, 32]],
+    ahead: -2.1, bob: .3, still: 19, boots: [[-39, 34, -4], [41, 23, 0]] },
 ];
 // The end of her cigarette, in each of her pictures.
-const tips = [[-77.5, -77.2, -76.8, -76.2, -75.8, -75.2, -74.8, -74, -73, -72.2, -72, -71.8, -71, -70.2, -69.8, -69.2, -69, -68.8, -68.2, -68, -68, -68, -68.2, -68.8, -69.2, -70, -71, -71.8, -72, -72.2, -73, -74, -74.8, -75.2, -75.8, -76, -76.2, -77, -77.8, -78, -78, -78, -78, -78, -78, -78, -77.8, -77.5],
-  [-385.8, -386.2, -386.8, -387, -386.8, -386.2, -386, -386, -386.2, -387, -388, -389, -389.8, -390, -389.8, -389.2, -388.8, -388.2, -388, -388, -388.2, -388.8, -389.2, -389.8, -390.2, -390.8, -391, -390.8, -390.2, -390, -389.8, -389.2, -389, -389, -389, -389, -388.8, -388, -387, -385.8, -384.2, -383.2, -383, -383, -383.2, -384, -384.8, -385.2]];
+const tips = [[-81.7, -82, -82.3, -82.8, -83.2, -83.7, -83.8, -83.7, -83.3, -83, -82.6, -82, -81.3, -80.7, -80, -79.4, -79, -78.6, -77.9, -77.1, -76.3, -75.8, -75.3, -75.1, -74.9, -74.7, -74.3, -74.1, -74, -74, -74, -74, -74.1, -74.3, -74.7, -75, -75.3, -75.7, -75.9, -76.1, -76.4, -77, -77.6, -78, -78.3, -78.7, -78.9, -79.1, -79.3, -79.7, -80, -80.3, -80.8, -81.2],
+  [-386, -386, -386, -385.9, -385.7, -385.2, -384.7, -384, -383.4, -383, -382.6, -382, -381.3, -380.7, -380, -379.4, -379, -378.6, -378, -377.3, -376.8, -376.3, -376, -375.7, -375.3, -375.1, -375, -375.1, -375.3, -375.7, -376, -376.4, -377.1, -377.9, -378.7, -379.2, -379.8, -380.3, -381, -381.7, -382.2, -382.8, -383.2, -383.8, -384.2, -384.8, -385.2, -385.7, -385.9, -386, -386, -386, -386, -386]];
 /** How much smaller they are on a narrow screen. */
 const fewer = .85;
 
@@ -141,7 +141,7 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
         const small = ctx.canvas.width < 1300 && i > 1;
         // One that never comes leaves the others standing.
         try {
-          const answer = await fetch(`/assets/fri/${names[i]}${small ? '-small' : ''}.webp?v=9`, { priority: i ? 'low' : 'high' });
+          const answer = await fetch(`/assets/fri/${names[i]}${small ? '-small' : ''}.webp?v=10`, { priority: i ? 'low' : 'high' });
           return await createImageBitmap(await answer.blob());
         } catch { return; }
       }));
@@ -398,9 +398,12 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
 
   // Beats danced. It keeps to the song, and hardly moves without it.
   let danced = 0;
+  // How much the song has in it. A drop comes from one picture to the next, but
+  // knees take a moment.
+  let vigor = 0;
   const between = [document.createElement('canvas'), document.createElement('canvas')];
-  /** Dancer `i` in picture `at`, on a canvas of its own. She who moves the least has
-      so little between two pictures that one can melt into the next. */
+  /** Dancer `i` in picture `at`, on a canvas of its own. There is so little between
+      two pictures that one can melt into the next. */
   function picture(i: number, at: number) {
     const { widths, across, down } = cell, { count } = dancers[i], canvas = between[i], c = canvas.getContext('2d')!;
     const k = crowd!.width / sheet, l = crowd!.height / down, wide = Math.ceil(widths[i] * k), first = Math.floor(at);
@@ -414,11 +417,11 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
   }
   /** The film has the swing and the arms. The knees give a little more than they do
       there, as slowly as she breathes: the boots stay where they are. */
-  function dance(i: number, [x, y]: number[], size: number, { energy }: Music) {
+  function dance(i: number, [x, y]: number[], size: number) {
     const dancer = dancers[i], { ahead, bob, boots, beats, still: rest } = dancer, { widths, height, foot, across } = cell;
     const exact = still() ? rest : pose(dancer, danced + ahead), n = Math.round(exact) % dancer.count, width = widths[i];
-    const shown = i === 1 ? picture(i, exact) : crowd!;
-    const from = n % across * (widths[0] + widths[1]) + i * widths[0], row = Math.floor(n / across), force = groove * (.4 + .6 * energy) * bob;
+    const shown = picture(i, exact);
+    const from = n % across * (widths[0] + widths[1]) + i * widths[0], row = Math.floor(n / across), force = groove * (.4 + .6 * vigor) * bob;
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(size, size);
@@ -445,12 +448,11 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     // Strips overlap a little, which shows if they are see-through. As they
     // fade in they are in one piece, and stand still.
     const strip = came[3] + 600 > performance.now() || force < .01 ? height : 12, k = crowd!.width / sheet, l = crowd!.height / height / cell.down;
-    const [left, high] = shown === crowd ? [from * k, row * height] : [0, 0];
     for (let top = 0; top < height; top += strip) {
       // 0 at the top of the boots, 1 at the hips, 2 at the top of the hat.
       const up = (foot - 58 - top) / 170, dip = .5 + .5 * Math.cos((danced + ahead - .12 * Math.max(0, up)) / beats * 4 * Math.PI);
       const down = force * 7 * smooth(up) * dip, tall = Math.min(strip + 2, height - top);
-      ctx.drawImage(shown, left, (high + top) * l, width * k, tall * l, -width / 2, top - foot + down, width, tall);
+      ctx.drawImage(shown, 0, top * l, width * k, tall * l, -width / 2, top - foot + down, width, tall);
     }
     if (i === 1 && !still()) smoke(exact);
     ctx.restore();
@@ -465,9 +467,10 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     last = now;
     if (arriving()) groove = 0;
     groove += ((beat === null ? 0 : 1) - groove) * (1 - Math.exp(-dt * 5));
+    vigor += (music.energy - vigor) * (1 - Math.exp(-dt * 1.6));
     if (!still()) {
       follow(dt, beat);
-      // Everyone comes round in eight beats.
+      // The song comes round in eight beats, and they turn on one of them.
       const off = beat === null ? 0 : ((beat - danced) % 8 + 12) % 8 - 4;
       danced += dt * song.bpm / 60 * (.12 + .88 * groove) + Math.max(-dt * 1.1, Math.min(dt * 2.5, off * dt * 4));
     }
@@ -504,7 +507,7 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     ctx.fillRect(-430, 0, 860, 430);
     ctx.restore();
     ctx.globalAlpha = seen(came[3]);
-    if (crowd) for (const [i, d] of dancers.entries()) dance(i, narrow ? d.narrow : d.wide, d.size * (narrow ? fewer : 1), music);
+    if (crowd) for (const [i, d] of dancers.entries()) dance(i, narrow ? d.narrow : d.wide, d.size * (narrow ? fewer : 1));
     ctx.restore();
   }
   return {

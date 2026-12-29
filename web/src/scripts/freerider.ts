@@ -78,8 +78,8 @@ export function createFreerider(ctx: CanvasRenderingContext2D, ready: () => void
       ctx.translate(ridgeX, ridgeY);
       ctx.scale(size, size);
       ctx.translate(-ridgeX, -ridgeY);
-      // By the time we look at the hut the wind has filled his tracks.
-      const filled = 1 - clamp((out - away + .3) / .6);
+      // The wind has filled his tracks by the time he is down at the hut.
+      const filled = 1 - clamp((out - beats[2][0]) / (away - .35 - beats[2][0]));
       /** A line pressed into the snow, thin enough to belong to the distance. */
       const pressed = (points: number[][]) => {
         if (!filled) return;

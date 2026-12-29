@@ -117,10 +117,10 @@ void main() {
         if (kind < 5.35) {
           // Warm from the hatch on the side that faces it, and the blue of the
           // evening on the other. The wider pictures stand to the left of it.
-          float side = fract(uv.x * 8.) < .5996 ? 1. : -1., px = float(textureSize(one, 0).x) / 3816.;
+          float side = fract(uv.x * 9.) < .5287 ? 1. : -1., px = float(textureSize(one, 0).x) / 3915.;
           // Bare skin is light already, and only gets warmer.
           float skin = smoothstep(.12, .26, c.r - c.b) * smoothstep(.36, .5, l);
-          o += rim(vec2(9. * side, -2) * px) * mix(vec3(1, .5, .16) * (.22 + .75 * l), vec3(.2, .05, -.06), skin);
+          o += rim(vec2(7. * side, -2) * px) * mix(vec3(1, .5, .16) * (.1 + .85 * l), vec3(.2, .05, -.06), skin);
           o += rim(vec2(-5. * side, -2) * px) * vec3(.14, .3, .8) * (.1 + .4 * l) * (1. - .7 * skin);
         }
       }
@@ -274,7 +274,7 @@ export function createLight() {
   }
 
   /** Stars and a moon, which stay put behind the summit when the camera turns. */
-  function heavens(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, moonX: number, moonY: number) {
+  function heavens(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, moonX: number, moonY: number, whole = 0) {
     if (hour !== 'night') return;
     const t = performance.now() / 1000, unit = Math.max(.8, Math.min(1.5, Math.sqrt(w * h) / 1100));
     ctx.save();
@@ -287,7 +287,9 @@ export function createLight() {
       ctx.arc(px, py, star.r * unit, 0, 7);
       ctx.fill();
     }
-    const r = 21 * unit, mx = x + moonX, my = y + moonY;
+    const r = 21 * unit, mx = x + moonX;
+    // `whole` keeps it from being cut by the top of the picture.
+    const my = y + moonY + whole * Math.max(0, r * 1.7 - y - moonY);
     const halo = ctx.createRadialGradient(mx, my, r * .9, mx, my, r * 9);
     for (const [at, alpha] of [[0, .27], [.12, .17], [.3, .075], [.6, .02], [1, 0]]) halo.addColorStop(at, `rgba(143, 169, 255, ${alpha})`);
     ctx.globalAlpha = 1;

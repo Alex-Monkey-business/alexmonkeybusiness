@@ -28,7 +28,7 @@ const flight = 2.8;
 const touchDown = takeOff + flight;
 const runOut = 2.4;
 // We stay by the mountain until the freerider has come down it.
-const watch = 1.1;
+const watch = .92;
 // He sets off when the powder in the air has thinned out.
 const wait = .25;
 // Out of the picture this many flights after touchdown, behind the powder.
@@ -164,7 +164,7 @@ export async function start() {
     // Keep the cobalt paper fixed behind the moving ridge. Only sample
     // clear sky from the upper left corner of the original illustration.
     if (light.sky(ctx, w, h, over, .72 + .24 * close)) {
-      light.heavens(ctx, peakX, peakY, w, h, w * -.3, h * (h < 480 ? -.02 : -.09));
+      light.heavens(ctx, peakX, peakY, w, h, w * (h < 480 ? -.13 : -.3), h * (h < 480 ? -.02 : -.09), 1 - close);
     } else {
       ctx.fillStyle = '#052fb0';
       ctx.fillRect(-over, -over, w + 2 * over, h + 2 * over);
@@ -722,7 +722,7 @@ export async function start() {
     // Close enough at the end to see what his hands are doing. On a narrow
     // screen he is in the middle, with a dancer at each end of the hatch.
     const unit = size * full;
-    const hutX = w * .5 - (portrait ? 115 : 60) * unit - dx * 8, hutY = line(size);
+    const hutX = w * .5 - (portrait ? 115 : 60) * unit - dx * 8, hutY = line(size) + h * .17 * (1 - ease(0, .075, v));
     // The light show is behind the hut, and the mountain is in front of the beams.
     const rock = Math.max(w * 1.18, h * 1.26) * zoom / backdrop.width;
     if (afterski.stands) rave.sky({ x: hutX, y: hutY, unit, w, h, narrow: portrait, near: v,
@@ -778,7 +778,8 @@ export async function start() {
     const trip = still ? (p < .69 ? 0 : 1) : clamp((scrolled - touchDown - runOut - watch) / (length / openingHeight - touchDown - runOut - watch));
     outing = still ? 0 : scrolled - touchDown - exit * runOut - wait;
     close = ease(-.1, .7, outing) * (1 - ease(away - .3, away + .75, outing));
-    dip = (portrait ? .22 : .3) * ease(-.1, .7, outing);
+    // The rise sinks further as he runs down behind it, and the hut comes into sight.
+    dip = (portrait ? .22 : .3) * ease(-.1, .7, outing) + (portrait ? .2 : .22) * ease(1.35, 2.05, outing);
     if (!still && scrolled > 2.5) {
       freerider.load();
       face.load();
