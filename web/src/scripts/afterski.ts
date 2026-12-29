@@ -34,11 +34,11 @@ const records = [178, 593];
 const round = 10;
 
 // Two stacks of speakers in the snow at either end of the hut, from the middle of the
-// doorstep. `woofers` are the cones in one: where, and how far out from the middle. The
-// painting is twice as large, with a cone beside the stack. On a narrow screen they stand
+// doorstep, turned in towards the floor. `woofers` are the cones in one: where, and how far
+// out from the middle, across and up. The painting is twice as large, with a cone beside it. On a narrow screen they stand
 // in front of its corners, or they would hardly be seen.
-const stack = { width: 190, height: 350, cone: 130, middle: 81, foot: 346, woofers: [[81, 262, 59], [81, 121, 41.5]] };
-const stacks = [{ x: -640, narrow: -410, y: 34, size: .94, flip: 1 }, { x: 790, narrow: 640, y: 30, size: .94, flip: -1 }];
+const stack = { width: 214, height: 350, cone: 130, middle: 120, foot: 340, woofers: [[93.5, 254, 50.3, 56.4], [92.5, 120.4, 35.5, 39.8]] };
+const stacks = [{ x: -545, narrow: -365, y: 22, size: .94, flip: -1 }, { x: 640, narrow: 595, y: 18, size: .94, flip: 1 }];
 
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const smooth = (n: number) => { n = clamp(n); return n * n * (3 - 2 * n); };
@@ -284,7 +284,7 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     if (!keep(0)) await bring(0);
     if (!keep(1)) await bring(1);
     if (light !== hung || !still) still = await standing(turn) ?? still;
-    if (light !== hung || !speakers) speakers = await fetched('speakers', 'host', turn, 'low') ?? speakers;
+    if (light !== hung || !speakers) speakers = await fetched('stacks', 'host', turn, 'low') ?? speakers;
     if (turn !== times) return;
     if (speakers) plugged ||= performance.now();
     if (!whole) hang();
@@ -459,11 +459,11 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
   }
 
   /** Their weight in the snow. */
-  function ground({ x, y, size, flip }: typeof stacks[number]) {
+  function ground({ x, y, size }: typeof stacks[number]) {
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(size, size);
-    ctx.translate(14 * flip, -3);
+    ctx.translate(0, -3);
     ctx.scale(1, .13);
     const shade = ctx.createRadialGradient(0, 0, 40, 0, 0, 128);
     shade.addColorStop(0, `rgba(${dark ? '14, 20, 74' : '52, 62, 138'}, .62)`);
@@ -479,9 +479,9 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     ctx.scale(size * flip, size);
     ctx.translate(-stack.middle, -stack.foot);
     ctx.drawImage(speakers!, 0, 0, stack.width * 2, stack.height * 2, 0, 0, stack.width, stack.height);
-    for (const [cx, cy, r] of stack.woofers) {
-      const out = r * (1 + .075 * thump);
-      ctx.drawImage(speakers!, stack.width * 2, 0, stack.cone * 2, stack.cone * 2, cx - out, cy - out, out * 2, out * 2);
+    for (const [cx, cy, across, up] of stack.woofers) {
+      const x = across * (1 + .075 * thump), y = up * (1 + .075 * thump);
+      ctx.drawImage(speakers!, stack.width * 2, 0, stack.cone * 2, stack.cone * 2, cx - x, cy - y, x * 2, y * 2);
     }
     ctx.restore();
   }

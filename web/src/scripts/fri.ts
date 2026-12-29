@@ -751,7 +751,7 @@ export async function start() {
     const back = wood * (.42 + .75 * size), under = line(size * .5) + hidden;
     woods(w * .5 - dx * 4, under, back);
     rave.trees(w * .5 - dx * 4 - back * .52, under - back * .97 / 3, back);
-    const nearer = depth / (depth - .42);
+    const nearer = depth / (depth - .5);
     afterski.draw(hutX, hutY, unit, box, portrait, { scale: nearer, down: h * (portrait ? .155 : .2) / full * (nearer - 1), middle: portrait ? 115 : 60 });
     rave.rim(afterski.painting);
     party.style.transform = `translate(${hutX + target.x * unit}px,${hutY + target.y * unit}px) translate(-50%, -50%)`;
