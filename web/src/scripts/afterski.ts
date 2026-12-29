@@ -17,8 +17,8 @@ type Pen = CanvasRenderingContext2D;
 const step = [768, 905];
 /** Where the DJ stands on the counter, and how wide his decks are. */
 const booth = { x: 883, y: 718, width: 282, wide: .92, narrow: .78 };
-/** The part of him you can press. */
-export const target = { x: booth.x - step[0], y: 640 - step[1], width: 200, height: 168 };
+/** The part of him you can press, and the record on his finger with him. */
+export const target = { x: booth.x - step[0], y: 632 - step[1], width: 236, height: 184 };
 /** His decks, and the edge of the counter under them. */
 export const deck = { x: booth.x - step[0], y: 712 - step[1], width: booth.width, height: 48 };
 const hatch = new Path2D('M593 512H1176V706H593Z');
@@ -35,6 +35,9 @@ const records = [178, 593];
 // arm, and one where he keeps to himself, with every other picture. They begin
 // and end in the same pose, so that is where one takes over from the other.
 const round = 10;
+// While nobody plays he holds a record up on the tip of his finger. It is a picture from
+// the first film, with his arm on its way up: when that is, in beats, and where the tip is.
+const held = { at: 2.5, x: 148, y: -366 };
 
 // Two stacks of speakers in the snow at either end of the hut, from the middle of the
 // doorstep, turned in towards the floor. `woofers` are the cones in one: where, and how far
@@ -44,6 +47,7 @@ const stack = { width: 214, height: 350, cone: 130, middle: 120, foot: 340, woof
 const stacks = [{ x: -545, narrow: -365, y: 22, size: .94, flip: -1 }, { x: 640, narrow: 595, y: 18, size: .94, flip: 1 }];
 
 const TAU = Math.PI * 2;
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const smooth = (n: number) => { n = clamp(n); return n * n * (3 - 2 * n); };
 
@@ -398,8 +402,33 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
   // finishes what he is doing and then only just moves.
   let place = 0, lively = false, spin = 0, free = 0;
   const turned = [0, 0];
-  function follow(dt: number, beat: number | null) {
+  // How far up the record is, and which picture he is on his way out of.
+  let air = 0, shown = 120, melted = 120, melt = 0;
+  /** Up with his arm, by the shortest way from wherever he is. Both films have him with
+      a hand to his ear for much of the time, so there he can go from one to the other. */
+  function raise(dt: number) {
+    const ear = lively ? place > 6.2 && place < 8.7 : place > 4 && place < 8.7;
+    if (!lively || ear) {
+      [melted, melt] = [shown, 1];
+      place = ear ? 1.75 : place < 5 ? .2 : 9.7;
+      lively = true;
+    }
+    if (place > 8) place = (place + 3 * dt) % round;
+    else {
+      const left = held.at - place, step = Math.sign(left) * Math.max(.4, Math.min(3, Math.abs(left) * 5)) * dt;
+      place = Math.abs(left) <= Math.abs(step) ? held.at : place + step;
+    }
+  }
+  function follow(dt: number, beat: number | null, waits: boolean) {
+    melt = Math.max(0, melt - dt / .3);
+    const ready = waits && (!dj || (lively && Math.abs(place - held.at) < .3));
+    air = Math.max(0, Math.min(1, air + (ready ? dt / .7 : -dt / .4)));
     if (!dj) return;
+    if (waits) raise(dt);
+    else perform(dt, beat);
+    turn(dt, beat);
+  }
+  function perform(dt: number, beat: number | null) {
     const tempo = song.bpm / 60, before = place;
     let speed = tempo * (lively ? .6 : .22);
     if (beat !== null) {
@@ -413,11 +442,13 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
       lively = beat !== null && (heavy(beat, round) > .3 || returns.some(at => at > beat && at < beat + round / 2));
     }
     if (before > place && beat === null) lively = false;
+  }
+  function turn(dt: number, beat: number | null) {
     // The records run while the song does, and take a moment to stop. The one
     // to the right stands still under his hand.
-    const at = place * 12, held = at < (lively ? 14 : 46) || at > 105;
+    const at = place * 12, stopped = at < (lively ? 14 : 46) || at > 105;
     spin += ((beat === null ? 0 : 1) - spin) * (1 - Math.exp(-dt * 1.8));
-    free += ((held ? 0 : 1) - free) * (1 - Math.exp(-dt * 9));
+    free += ((stopped ? 0 : 1) - free) * (1 - Math.exp(-dt * 9));
     turned[0] += spin * dt * Math.PI;
     turned[1] += spin * free * dt * Math.PI;
   }
@@ -452,8 +483,8 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     ctx.drawImage(table!, x - 7, 20, 14, 13, x - 7, 20, 14, 13);
   }
   /** The record comes up off the deck, and leaves its shadow behind: a little when
-      somebody points at it, and well up in the air, where it turns slowly in the lamp,
-      while the hut waits for somebody to play it. */
+      somebody points at it, and all the way up on his finger while the hut waits for
+      somebody to play it. */
   function lifted(x: number, angle: number, up: number, afloat: number) {
     const wide = 104, high = 23, time = performance.now() / 1000, calm = still();
     const disc = (y: number) => {
@@ -461,13 +492,15 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
       ctx.ellipse(x, y, wide, high, 0, 0, TAU);
     };
     ctx.save();
-    ctx.fillStyle = `rgba(6, 6, 16, ${.8 * Math.min(1, Math.max(up * 3, afloat))})`;
+    ctx.fillStyle = `rgba(6, 6, 16, ${.93 * Math.min(1, Math.max(up * 2.5, afloat * 3))})`;
     disc(29);
     ctx.fill();
-    ctx.translate(x, 29);
-    ctx.translate(0, -26 * up * (1 - afloat) - afloat * (100 + 10 * up + (calm ? 0 : 5 * Math.sin(time * 1.5))));
-    ctx.rotate(afloat * (calm ? -.12 : -.11 + .035 * Math.sin(time * .9)));
-    ctx.scale(1, 1 + .6 * afloat);
+    // Out to the side on the way, clear of his elbow. Without the film he can't lift his arm.
+    const [toX, toY] = dj ? [held.x, held.y] : [x, -72];
+    ctx.translate(mix(x, toX, afloat) - 46 * Math.sin(Math.PI * afloat), mix(29, toY, afloat) - (26 - 14 * afloat) * up);
+    // Never quite level, as it goes round.
+    ctx.rotate(afloat * (calm ? -.06 : -.05 + .05 * Math.sin(time * 2.1)));
+    ctx.scale(1, 1 + (.3 + (calm ? 0 : .1 * Math.sin(time * 2.1 + 1.3))) * afloat);
     ctx.translate(-x, -29);
     // Its edge, seen from the front.
     ctx.fillStyle = '#17131a';
@@ -476,7 +509,7 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     disc(29);
     ctx.clip();
     ctx.drawImage(table!, x - wide, 0, wide * 2, 60, x - wide, 0, wide * 2, 60);
-    record(x, angle + (calm ? 0 : afloat * time * .9));
+    record(x, angle + (calm ? 0 : afloat * time * 2.6));
     if (afloat) {
       // The lamp on the grooves.
       const shine = ctx.createLinearGradient(x - wide, 14, x + wide, 44);
@@ -487,7 +520,7 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     ctx.restore();
   }
   function host(narrow: boolean, lift: number) {
-    const afloat = smooth(out * 1.6 - .6);
+    const afloat = smooth(air);
     // Further in than the dancers, so a little smaller than they are.
     const scale = booth.width / decks.wide * (narrow ? booth.narrow : booth.wide), quiet = still();
     ctx.save();
@@ -496,10 +529,24 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     ctx.translate(-decks.wide / 2, -decks.foot);
     ctx.drawImage(table!, 0, 0);
     records.forEach((x, i) => (lift || afloat) && !i ? undefined : record(x, turned[i] + i * 2));
-    const at = Math.min(119, Math.floor(place * 12)), n = quiet ? 120 : lively ? at : 120 + (at >> 1);
+    const at = Math.min(119, Math.floor(place * 12)), n = quiet ? (out ? held.at * 12 : 120) : lively ? at : 120 + (at >> 1);
     if (dj) {
       const size = dj.width / film.width / film.across, wide = film.width * size, high = film.height * size;
-      ctx.drawImage(dj, n % film.across * wide, Math.floor(n / film.across) * high, wide, high, film.x, film.y, film.w, film.h);
+      const show = (n: number) => ctx.drawImage(dj!, n % film.across * wide, Math.floor(n / film.across) * high, wide, high, film.x, film.y, film.w, film.h);
+      shown = n;
+      // He breathes while he stands there.
+      if (afloat && !quiet) {
+        ctx.translate(0, decks.high);
+        ctx.scale(1, 1 + .006 * afloat * Math.sin(performance.now() / 750));
+        ctx.translate(0, -decks.high);
+      }
+      show(n);
+      if (melt > 0 && !quiet) {
+        const whole = ctx.globalAlpha;
+        ctx.globalAlpha = whole * smooth(melt);
+        show(melted);
+        ctx.globalAlpha = whole;
+      }
     } else ctx.drawImage(stood!.host, film.x, film.y, film.w, film.h);
     if (lift || afloat) lifted(records[0], turned[0], lift, afloat);
     ctx.restore();
@@ -796,15 +843,18 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     if (!hut && !rough) return;
     const now = performance.now(), dt = Math.min(.05, (now - last) / 1000), { beat, thump } = music;
     // Out over a second. On again faster, but not all at once.
-    if (still() || now - last > 500) out = quiet ? 1 : 0;
+    if (still() || now - last > 500) {
+      out = air = quiet ? 1 : 0;
+      if (quiet) [place, lively] = [held.at, true];
+    }
     else out = Math.max(0, Math.min(1, out + dt / (quiet ? 1.1 : -1.25)));
-    dimming = out !== (quiet ? 1 : 0);
+    dimming = out !== (quiet ? 1 : 0) || (quiet ? air < 1 : air > 0);
     last = now;
     if (arriving()) groove = 0;
     groove += ((beat === null ? 0 : 1) - groove) * (1 - Math.exp(-dt * 5));
     vigor += (music.energy - vigor) * (1 - Math.exp(-dt * 1.6));
     if (!still()) {
-      follow(dt, beat);
+      follow(dt, beat, quiet);
       keep(dt, beat);
       follows(dt, beat);
     }
