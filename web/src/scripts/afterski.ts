@@ -4,6 +4,7 @@ import { sketch } from '../data/hut.json';
 import { cloudlet, sequence } from './powder';
 import { createBlackout } from './blackout';
 import { bulbs, type Hour, type Kind } from './light';
+import { develop } from './film';
 import { lull } from './lull';
 import type { Painting } from './warp';
 
@@ -47,6 +48,9 @@ const top = picks[picks.length - 1];
 // in front of its corners, or they would hardly be seen.
 const stack = { width: 214, height: 350, cone: 130, middle: 120, foot: 340, woofers: [[93.5, 254, 50.3, 56.4], [92.5, 120.4, 35.5, 39.8]] };
 const stacks = [{ x: -545, narrow: -365, y: 22, size: .94, flip: -1 }, { x: 640, narrow: 595, y: 18, size: .94, flip: 1 }];
+
+// These come as films. For comparing: the sheets as they were, with ?bilder in the address.
+const films = new URLSearchParams(location.search).has('bilder') ? /^$/ : /^(dj|dance)/;
 
 const TAU = Math.PI * 2;
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
@@ -219,17 +223,21 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
   /** One painting as it looks in this light, or nothing if it never came. */
   async function fetched(file: string, kind: Kind, turn: number, priority: 'high' | 'low') {
     try {
-      const answer = await fetch(`/assets/fri/${file}.webp?v=12`, { priority });
-      if (!answer.ok) return;
-      const sheet = await answer.blob();
-      await lull();
-      const image = await createImageBitmap(sheet);
-      await lull();
-      if (turn !== times) { image.close(); return; }
-      const plain = document.createElement('canvas');
-      [plain.width, plain.height] = [image.width, image.height];
-      plain.getContext('2d')!.drawImage(image, 0, 0);
-      image.close();
+      let plain = films.test(file) ? await develop(`/assets/fri/${file}.film?v=1`, priority, () => turn !== times) : undefined;
+      if (!plain) {
+        if (turn !== times) return;
+        const answer = await fetch(`/assets/fri/${file}.webp?v=12`, { priority });
+        if (!answer.ok) return;
+        const sheet = await answer.blob();
+        await lull();
+        const image = await createImageBitmap(sheet);
+        await lull();
+        if (turn !== times) { image.close(); return; }
+        plain = document.createElement('canvas');
+        [plain.width, plain.height] = [image.width, image.height];
+        plain.getContext('2d')!.drawImage(image, 0, 0);
+        image.close();
+      }
       await frame();
       await lull();
       if (turn !== times) return;
