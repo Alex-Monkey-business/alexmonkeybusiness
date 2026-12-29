@@ -33,6 +33,17 @@ const records = [178, 593];
 // and end in the same pose, so that is where one takes over from the other.
 const round = 10;
 
+// Two stacks of speakers, from the middle of the doorstep. Where there is room they
+// stand in the snow at either end of the hut. Otherwise they stand inside, either side
+// of him, down behind the counter. `woofers` are the cones in one stack: where, and how
+// far out from the middle. The painting is twice as large, with a cone beside the stack.
+const stack = { width: 190, height: 350, cone: 130, middle: 81, foot: 346, woofers: [[81, 262, 59], [81, 121, 41.5]] };
+const stacks = {
+  // As far out as this, and no nearer the dancers than `near`.
+  out: [{ x: -640, near: -560, y: 40, size: .94, flip: 1 }, { x: 735, near: 685, y: 36, size: .94, flip: -1 }],
+  inside: [{ x: -18, y: -71, size: .76, flip: 1 }, { x: 248, y: -71, size: .76, flip: -1 }],
+};
+
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const smooth = (n: number) => { n = clamp(n); return n * n * (3 - 2 * n); };
 
@@ -132,6 +143,7 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
   // so the hut is never empty.
   let stood: { dancers: Painting; host: Painting } | undefined, sheets = 0;
   let hut: Painting | undefined, table: Painting | undefined, dj: Painting | undefined, crowd: Painting | undefined;
+  let speakers: Painting | undefined, plugged = 0;
   let paint = (painting: Painting, _kind: Kind) => painting, flake = '#fff6e6', glow = .16, dark = false;
   let asked = false, settled = false, times = 0, tries = 0, rough: Painting | undefined, roughed = 0;
   /** When each of them came. */
@@ -272,7 +284,9 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     if (!keep(0)) await bring(0);
     if (!keep(1)) await bring(1);
     if (light !== hung || !still) still = await standing(turn) ?? still;
+    if (light !== hung || !speakers) speakers = await fetched('speakers', 'host', turn, 'low') ?? speakers;
     if (turn !== times) return;
+    if (speakers) plugged ||= performance.now();
     if (!whole) hang();
     await coming;
     for (const i of [2, 3]) {
@@ -340,7 +354,7 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
       on in the meantime. */
   function forget() {
     before ||= !!hut && !!dj && !!table;
-    hut = table = dj = crowd = rough = stood = hung = undefined;
+    speakers = hut = table = dj = crowd = rough = stood = hung = undefined;
     sheets = 0;
     moves = {};
     times++;
@@ -355,11 +369,12 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     const gone = (painting?: Painting) => !!painting && empty(painting);
     if (gone(hut)) hut = undefined;
     if (gone(table)) table = undefined;
+    if (gone(speakers)) speakers = undefined;
     if (gone(dj)) dj = undefined;
     if (gone(crowd)) crowd = undefined;
     for (const name of Object.keys(moves) as Move[]) if (gone(moves[name])) delete moves[name];
     if (stood && (gone(stood.dancers) || gone(stood.host))) stood = undefined;
-    if (!(hut && table && dj && crowd)) void prepare();
+    if (!(hut && table && dj && crowd && speakers)) void prepare();
   }
 
   let groove = 0, last = 0, fell = -1e6;
@@ -440,6 +455,32 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
       const size = dj.width / film.width / film.across, wide = film.width * size, high = film.height * size;
       ctx.drawImage(dj, n % film.across * wide, Math.floor(n / film.across) * high, wide, high, film.x, film.y, film.w, film.h);
     } else ctx.drawImage(stood!.host, film.x, film.y, film.w, film.h);
+    ctx.restore();
+  }
+
+  /** Their weight in the snow. */
+  function ground(x: number, y: number, flip: number) {
+    ctx.save();
+    ctx.translate(x + 14 * flip, y - 3);
+    ctx.scale(1, .13);
+    const shade = ctx.createRadialGradient(0, 0, 40, 0, 0, 128);
+    shade.addColorStop(0, `rgba(${dark ? '14, 20, 74' : '52, 62, 138'}, .62)`);
+    shade.addColorStop(1, `rgba(${dark ? '14, 20, 74' : '52, 62, 138'}, 0)`);
+    ctx.fillStyle = shade;
+    ctx.fillRect(-130, -130, 260, 260);
+    ctx.restore();
+  }
+  /** A stack of speakers. The cones go out and in with the bass, as they do. */
+  function plays({ x, y, size, flip }: typeof stacks.inside[number], thump: number) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(size * flip, size);
+    ctx.translate(-stack.middle, -stack.foot);
+    ctx.drawImage(speakers!, 0, 0, stack.width * 2, stack.height * 2, 0, 0, stack.width, stack.height);
+    for (const [cx, cy, r] of stack.woofers) {
+      const out = r * (1 + .075 * thump);
+      ctx.drawImage(speakers!, stack.width * 2, 0, stack.cone * 2, stack.cone * 2, cx - out, cy - out, out * 2, out * 2);
+    }
     ctx.restore();
   }
 
@@ -720,6 +761,17 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     if (hut) ctx.drawImage(hut, 0, 0);
     ctx.globalAlpha = 1;
     if (hut) lamps(still() ? 0 : thump);
+    // Is there room for them in the snow?
+    const { a, e } = ctx.getTransform(), [left, right] = [0, ctx.canvas.width].map(edge => (edge - e) / a - step[0]);
+    const roomy = left + 86 < stacks.out[0].near && right - 86 > stacks.out[1].near;
+    if (speakers && hut && !roomy) {
+      ctx.save();
+      ctx.clip(hatch);
+      ctx.globalAlpha = seen(plugged);
+      ctx.translate(step[0], step[1]);
+      for (const one of stacks.inside) plays(one, thump);
+      ctx.restore();
+    }
     ctx.globalAlpha = seen(Math.max(came[1], came[2]));
     if (table && (dj || stood)) host(narrow);
     ctx.globalAlpha = 1;
@@ -738,6 +790,14 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     ctx.fillStyle = spill;
     ctx.fillRect(-430, 0, 860, 430);
     ctx.restore();
+    if (speakers && hut && roomy) {
+      ctx.globalAlpha = seen(plugged);
+      for (const one of stacks.out) {
+        const x = one.flip > 0 ? Math.max(one.x, left + 86) : Math.min(one.x, right - 86);
+        ground(x, one.y, one.flip);
+        plays({ ...one, x }, thump);
+      }
+    }
     ctx.globalAlpha = seen(came[3]);
     if (crowd || stood) for (const [i, d] of dancers.entries()) dance(i, narrow ? d.narrow : d.wide, d.size * (narrow ? fewer : 1));
     ctx.restore();
