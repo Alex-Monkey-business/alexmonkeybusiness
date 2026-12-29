@@ -29,7 +29,9 @@ const flight = 2.8;
 const touchDown = takeOff + flight;
 const runOut = 2.4;
 // We stay by the mountain until the freerider has come down it.
-const watch = .92;
+// He takes his time: every picture of him gets this much more scroll.
+const easy = 1.4;
+const watch = .92 + away * (easy - 1);
 // He sets off when the powder in the air has thinned out.
 const wait = .25;
 // Out of the picture this many flights after touchdown, behind the powder.
@@ -785,7 +787,8 @@ export async function start() {
     const settled = still ? (p < .69 ? 0 : 1)
       : clamp((scrolled - touchDown) / runOut);
     const trip = still ? (p < .69 ? 0 : 1) : clamp((scrolled - touchDown - runOut - watch) / (length / openingHeight - touchDown - runOut - watch));
-    outing = still ? 0 : scrolled - touchDown - exit * runOut - wait;
+    const out = scrolled - touchDown - exit * runOut - wait;
+    outing = still ? 0 : out < 0 ? out : out < away * easy ? out / easy : out - away * (easy - 1);
     close = ease(-.1, .7, outing) * (1 - ease(away - .3, away + .75, outing));
     // The rise sinks further as he runs down behind it, and the hut comes into sight.
     dip = (portrait ? .22 : .3) * ease(-.1, .7, outing) + (portrait ? .2 : .22) * ease(1.35, 2.05, outing);
