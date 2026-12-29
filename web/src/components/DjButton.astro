@@ -38,5 +38,7 @@ const { english } = Astro.props;
     pointer-events: none;
     transition: opacity .4s ease, visibility .4s;
   }
+  /* The painted sign says it. This is only where to press. */
+  .sound-hint.neon { padding: 0; color: transparent; transition: none; }
   .sound-hint.on { opacity: 1; visibility: visible; pointer-events: auto; }
 </style>

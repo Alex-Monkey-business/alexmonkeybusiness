@@ -762,7 +762,7 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
 
   const arriving = () => !still() && performance.now() - Math.max(roughed, ...came) < 600;
   /** The whole party, standing at `x`, `y`. */
-  function draw(x: number, y: number, scale: number, music: Music, narrow: boolean, nearer: Nearer, lift = 0) {
+  function draw(x: number, y: number, scale: number, music: Music, narrow: boolean, nearer: Nearer, lift = 0, sign = () => {}) {
     if (stale) void prepare();
     if (!hut && !rough) return;
     const now = performance.now(), dt = Math.min(.05, (now - last) / 1000), { beat, thump } = music;
@@ -792,6 +792,7 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     ctx.globalAlpha = seen(Math.max(came[1], came[2]));
     if (table && (dj || stood)) host(narrow, lift);
     ctx.globalAlpha = 1;
+    if (hut) sign();
     if (hut) slide(now);
     ctx.restore();
     // Light from the hatch, on the snow from the foot of the wall and out.
