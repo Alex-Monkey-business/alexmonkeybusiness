@@ -200,11 +200,9 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
   /** The words by the DJ. Once you have stopped him they say how to start him
       again, but then only he and they will do, not a tap anywhere. */
   function tell() {
-    inviting = there && audio.paused && (waiting || declined);
-    hint.classList.toggle('on', inviting);
-    request();
+    hint.classList.toggle('on', there && audio.paused && (waiting || declined));
   }
-  let waiting = false, inviting = false;
+  let waiting = false;
   function wait(on: boolean) {
     waiting = on;
     tell();
@@ -532,8 +530,6 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
     get beat() { return playing && !still() ? clock * bpm / 60 : null; },
     /** Whether there is sound, even for someone who wants the picture still. */
     get on() { return playing; },
-    /** Whether he waits for somebody to start him. */
-    get inviting() { return inviting; },
     /** The bass right now, and how much has been going on lately. */
     get thump() { return still() ? 0 : thump; },
     get energy() { return energy; },

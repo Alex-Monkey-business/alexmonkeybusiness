@@ -3,7 +3,6 @@ import { coffeeSteam } from './coffeeSteam';
 import { banner, createAir } from './air';
 import { createBoombox } from './boombox';
 import { createBackflip } from './backflip';
-import { createNeon, letters, wall } from './neon';
 import { createFlip, give, impact, land, move, sink } from './flip';
 import { createDrop } from './drop';
 import { createLight, type Hour, type Kind } from './light';
@@ -318,7 +317,6 @@ export async function start() {
   }, () => tv.begin());
   const typing = createTyping(ctx), wind = createWind();
   const afterski = createAfterski(ctx, request, () => reduce.matches);
-  const neon = createNeon(ctx, request, () => reduce.matches);
   const rave = createRave(ctx, () => reduce.matches);
   const party = controls.querySelector<HTMLButtonElement>('.play-dj')!;
   const hint = controls.querySelector<HTMLElement>('.sound-hint')!;
@@ -806,16 +804,11 @@ export async function start() {
     woods(w * .5 - dx * 4, under, back);
     rave.trees(w * .5 - dx * 4 - back * .52, under - back * .97 / 3, back);
     const nearer = depth / (depth - .5);
-    afterski.draw(hutX, hutY, unit, box, portrait, { scale: nearer, down: h * (portrait ? .155 : .2) / full * (nearer - 1), middle: portrait ? 115 : 60 }, raised, () => neon.draw(box.inviting, portrait));
+    afterski.draw(hutX, hutY, unit, box, portrait, { scale: nearer, down: h * (portrait ? .155 : .2) / full * (nearer - 1), middle: portrait ? 115 : 60 }, raised);
     rave.rim(afterski.painting);
     party.style.transform = `translate(${hutX + target.x * unit}px,${hutY + target.y * unit}px) translate(-50%, -50%)`;
     // On the wall under the counter, in front of him.
-    const [signX, signY] = wall[portrait ? 'narrow' : 'wide'];
-    hint.style.transform = `translate(${hutX + (signX - 768) * unit}px,${hutY + (signY - 905) * unit}px) translate(-50%, -50%)`;
-    if (neon.stands) {
-      hint.style.width = letters.width * unit + 'px';
-      hint.style.height = letters.height * unit + 'px';
-    }
+    hint.style.transform = `translate(${hutX + target.x * unit}px,${hutY - 122 * unit}px) translate(-50%, -50%)`;
     party.style.width = Math.max(44, target.width * unit) + 'px';
     party.style.height = Math.max(44, target.height * unit) + 'px';
     if (!tv.on) {
@@ -868,10 +861,7 @@ export async function start() {
     }
     atHut = trip > .1;
     // Not for those who stay at the desk, and in good time for the rest.
-    if (still ? p > .3 : scrolled > 1.2) {
-      afterski.load();
-      void neon.load();
-    }
+    if (still ? p > .3 : scrolled > 1.2) afterski.load();
     chairShown = signed = false;
     atDesk = intro < .48;
     steam(!still && intro < .25 && !film.open);
@@ -1076,7 +1066,7 @@ export async function start() {
     if (fading) fading = Math.max(0, fading - Math.min(50, elapsed) / (position === before ? 1500 : 250));
     paint(position);
     const seated = atDesk && !film.open;
-    if (moving || fading || (atHut && (afterski.arriving || neon.moving)) || (outing > 0 && (freerider.arriving || face.arriving)) || ((seated || atHut) && box.moving)) request();
+    if (moving || fading || (atHut && afterski.arriving) || (outing > 0 && (freerider.arriving || face.arriving)) || ((seated || atHut) && box.moving)) request();
     else if ((seated || (atHut && afterski.stands)) && breath && !reduce.matches) {
       request();
       idle = true;
