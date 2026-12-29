@@ -3,6 +3,7 @@ import gestures from '../data/dance.json';
 import { sketch } from '../data/hut.json';
 import { cloudlet, sequence } from './powder';
 import { bulbs, type Kind } from './light';
+import { lull } from './lull';
 import type { Painting } from './warp';
 
 // The hut at the end of the run, and the party in it. The hut is one painting,
@@ -195,13 +196,17 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     try {
       const answer = await fetch(`/assets/fri/${file}.webp?v=12`, { priority });
       if (!answer.ok) return;
-      const image = await createImageBitmap(await answer.blob());
+      const sheet = await answer.blob();
+      await lull();
+      const image = await createImageBitmap(sheet);
+      await lull();
       if (turn !== times) { image.close(); return; }
       const plain = document.createElement('canvas');
       [plain.width, plain.height] = [image.width, image.height];
       plain.getContext('2d')!.drawImage(image, 0, 0);
       image.close();
       await frame();
+      await lull();
       if (turn !== times) return;
       const lit = paint(plain, kind);
       if (lit !== plain) plain.width = plain.height = 1;
