@@ -2,7 +2,8 @@ import song from '../data/beat.json';
 import gestures from '../data/dance.json';
 import { sketch } from '../data/hut.json';
 import { cloudlet, sequence } from './powder';
-import { bulbs, type Kind } from './light';
+import { createBlackout } from './blackout';
+import { bulbs, type Hour, type Kind } from './light';
 import { lull } from './lull';
 import type { Painting } from './warp';
 
@@ -16,8 +17,8 @@ type Pen = CanvasRenderingContext2D;
 const step = [768, 905];
 /** Where the DJ stands on the counter, and how wide his decks are. */
 const booth = { x: 883, y: 718, width: 282, wide: .92, narrow: .78 };
-/** The part of him you can press. */
-export const target = { x: booth.x - step[0], y: 640 - step[1], width: 200, height: 168 };
+/** The part of him you can press, and the record on his finger with him. */
+export const target = { x: booth.x - step[0], y: 632 - step[1], width: 236, height: 184 };
 /** His decks, and the edge of the counter under them. */
 export const deck = { x: booth.x - step[0], y: 712 - step[1], width: booth.width, height: 48 };
 const hatch = new Path2D('M593 512H1176V706H593Z');
@@ -34,6 +35,11 @@ const records = [178, 593];
 // arm, and one where he keeps to himself, with every other picture. They begin
 // and end in the same pose, so that is where one takes over from the other.
 const round = 10;
+// While nobody plays he holds a record up and looks at it. How he takes it off the deck is
+// a film of its own, that begins in the same pose as the other two. Backwards, he puts it
+// on. These are its pictures, counted in the film: all of them until he only stands there.
+const picks = [...Array.from({ length: 68 }, (_, i) => 1 + i), 70, 72, 74, 76];
+const top = picks[picks.length - 1];
 
 // Two stacks of speakers in the snow at either end of the hut, from the middle of the
 // doorstep, turned in towards the floor. `woofers` are the cones in one: where, and how far
@@ -146,7 +152,7 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
   // so the hut is never empty.
   let stood: { dancers: Painting; host: Painting } | undefined, sheets = 0;
   let hut: Painting | undefined, table: Painting | undefined, dj: Painting | undefined, crowd: Painting | undefined;
-  let speakers: Painting | undefined, plugged = 0;
+  let speakers: Painting | undefined, plugged = 0, pick: Painting | undefined, picked: typeof paint | undefined;
   let paint = (painting: Painting, _kind: Kind) => painting, flake = '#fff6e6', glow = .16, dark = false;
   let asked = false, settled = false, times = 0, tries = 0, rough: Painting | undefined, roughed = 0;
   /** When each of them came. */
@@ -261,6 +267,7 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     const hang = () => {
       [hut, table, dj, crowd] = names.map((_, i) => done[i] ?? [hut, table, dj, crowd][i]);
       stood = still;
+      if (fresh) [pick, picked] = [fresh, light];
       const now = performance.now();
       names.forEach((_, i) => { if (done[i] || (i > 1 && stood)) came[i] ||= now; });
       if (crowd) sheets ||= now;
@@ -281,6 +288,7 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
       });
     };
     if (whole) moves = {};
+    let fresh: Painting | undefined;
     // Those that are already here, in this light, can stay.
     const here = [hut, table, dj, crowd], keep = (i: number) => light === hung && !!here[i];
     const light = paint;
@@ -299,6 +307,9 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
       if (turn !== times) return;
       if (!whole) hang();
     }
+    // The record is in his hand, and turns with him.
+    if (whole && pick && picked !== light) fresh = await fetched(`dj-record${small() ? '-small' : ''}`, 'host', turn, 'low');
+    if (turn !== times) return;
     rest();
     if (whole) hang();
     hung = light;
@@ -324,7 +335,23 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
       phone and a dear line are spared. */
   async function learn(turn: number) {
     const { deviceMemory = 8, connection } = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
-    if (still() || deviceMemory < 3 || connection?.saveData) return;
+    if (deviceMemory < 3 || connection?.saveData) return;
+    if (!pick || picked !== paint) {
+      const light = paint, lit = await fetched(`dj-record${small() ? '-small' : ''}`, 'host', turn, 'low');
+      if (turn !== times) return;
+      if (lit) {
+        rest();
+        [pick, picked] = [lit, light];
+        guard(lit, () => {
+          if (pick !== lit) return;
+          pick = undefined;
+          void learn(times);
+        });
+        request();
+        await frame();
+      }
+    }
+    if (still()) return;
     for (const name of Object.keys(gestures) as Move[]) {
       if (moves[name]) continue;
       const lit = await fetched(`dance-${name}${small() ? '-small' : ''}`, 'crowd', turn, 'low');
@@ -339,12 +366,13 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
       await frame();
     }
   }
-  let stale = 0, shadow = '';
+  let stale = 0, shadow = '', hour: Hour = 'day';
   /** `here` is whether the hut is in the picture. Otherwise it can wait until
       the light has turned where you are. */
-  function relight(next: typeof paint, snow: string, late: boolean, shade: string, here: boolean) {
+  function relight(next: typeof paint, snow: string, at: Hour, shade: string, here: boolean) {
     paint = next;
-    dark = late;
+    hour = at;
+    dark = at !== 'day';
     flake = snow;
     glow = dark ? .4 : .14;
     shadow = shade;
@@ -358,7 +386,8 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
       on in the meantime. */
   function forget() {
     before ||= !!hut && !!dj && !!table;
-    speakers = hut = table = dj = crowd = rough = stood = hung = undefined;
+    blackout.forget();
+    speakers = hut = table = dj = crowd = rough = stood = hung = pick = undefined;
     sheets = 0;
     moves = {};
     times++;
@@ -376,11 +405,17 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     if (gone(speakers)) speakers = undefined;
     if (gone(dj)) dj = undefined;
     if (gone(crowd)) crowd = undefined;
+    if (gone(pick)) pick = undefined;
     for (const name of Object.keys(moves) as Move[]) if (gone(moves[name])) delete moves[name];
     if (stood && (gone(stood.dancers) || gone(stood.host))) stood = undefined;
     if (!(hut && table && dj && crowd && speakers)) void prepare();
   }
 
+  // How dark the hut is: 1 while nobody plays, 0 when the party is on.
+  const blackout = createBlackout(ctx);
+  // And whether it was in the last picture. A phone can stop for a moment on its way to
+  // the full screen, and nobody should jump for that.
+  let out = 0, dimming = false, here = false;
   let groove = 0, last = 0, fell = -1e6;
   /** The bass is back, and the roof lets go of some snow. */
   function hit(force: number) {
@@ -392,8 +427,42 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
   // finishes what he is doing and then only just moves.
   let place = 0, lively = false, spin = 0, free = 0;
   const turned = [0, 0];
-  function follow(dt: number, beat: number | null) {
+  // How far he is in taking the record off, in pictures: 0 while he plays. And the picture
+  // he is on his way out of.
+  let taken = 0, pace = 0, melted: [Painting, number] | undefined, melt = 0, shown: [Painting, number] | undefined;
+  /** Hand to the headphones, down to the deck and up with the record. Back again when
+      the song starts, a good deal faster. All three films begin and end in one pose, and
+      only there does he go from one to another: anywhere else we would see two of him. */
+  function take(dt: number, beat: number | null, waits: boolean) {
+    const up = waits && !!pick;
+    if (!up && !taken) {
+      pace = 0;
+      return false;
+    }
+    if (!taken) {
+      // First he finishes what he is doing, the shortest way.
+      const back = place < round / 2, left = back ? place : round - place;
+      pace += (Math.min(5.5, 1.2 + left * 5) - pace) * (1 - Math.exp(-dt * 9));
+      if (left > pace * dt) {
+        place += (back ? -pace : pace) * dt;
+        return true;
+      }
+      [melted, melt, taken, place, pace] = [shown, 1, 1, 0, 6];
+    }
+    pace += ((up ? 27 : -54) - pace) * (1 - Math.exp(-dt * 7));
+    taken = Math.min(top, taken + pace * dt);
+    if (taken > 1) return true;
+    // The record is on, and he finds his way into the beat from there.
+    [melted, melt, taken, place, pace, lively] = [shown, 1, up ? 1 : 0, 0, 0, false];
+    return true;
+  }
+  function follow(dt: number, beat: number | null, waits: boolean) {
+    melt = Math.max(0, melt - dt / .2);
     if (!dj) return;
+    if (!take(dt, beat, waits)) perform(dt, beat);
+    turn(dt, beat);
+  }
+  function perform(dt: number, beat: number | null) {
     const tempo = song.bpm / 60, before = place;
     let speed = tempo * (lively ? .6 : .22);
     if (beat !== null) {
@@ -407,11 +476,13 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
       lively = beat !== null && (heavy(beat, round) > .3 || returns.some(at => at > beat && at < beat + round / 2));
     }
     if (before > place && beat === null) lively = false;
+  }
+  function turn(dt: number, beat: number | null) {
     // The records run while the song does, and take a moment to stop. The one
     // to the right stands still under his hand.
-    const at = place * 12, held = at < (lively ? 14 : 46) || at > 105;
+    const at = place * 12, stopped = taken > 0 || at < (lively ? 14 : 46) || at > 105;
     spin += ((beat === null ? 0 : 1) - spin) * (1 - Math.exp(-dt * 1.8));
-    free += ((held ? 0 : 1) - free) * (1 - Math.exp(-dt * 9));
+    free += ((stopped ? 0 : 1) - free) * (1 - Math.exp(-dt * 9));
     turned[0] += spin * dt * Math.PI;
     turned[1] += spin * free * dt * Math.PI;
   }
@@ -445,7 +516,8 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     ctx.restore();
     ctx.drawImage(table!, x - 7, 20, 14, 13, x - 7, 20, 14, 13);
   }
-  /** The record comes up off the deck a little, and leaves its shadow behind. */
+  /** The record comes a little way up off the deck when somebody points at it, and leaves
+      its shadow behind. */
   function lifted(x: number, angle: number, up: number) {
     const wide = 104, high = 23;
     const disc = (y: number) => {
@@ -453,7 +525,7 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
       ctx.ellipse(x, y, wide, high, 0, 0, TAU);
     };
     ctx.save();
-    ctx.fillStyle = `rgba(6, 6, 16, ${.75 * Math.min(1, up * 3)})`;
+    ctx.fillStyle = `rgba(6, 6, 16, ${.8 * Math.min(1, up * 3)})`;
     disc(29);
     ctx.fill();
     ctx.translate(0, -26 * up);
@@ -475,12 +547,52 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     ctx.scale(scale, scale);
     ctx.translate(-decks.wide / 2, -decks.foot);
     ctx.drawImage(table!, 0, 0);
-    records.forEach((x, i) => lift && !i ? lifted(x, turned[i], lift) : record(x, turned[i] + i * 2));
-    const at = Math.min(119, Math.floor(place * 12)), n = quiet ? 120 : lively ? at : 120 + (at >> 1);
+    const off = dj && pick ? taken : 0;
+    // It lies there until he takes it, but then the label is as in the painting.
+    lift *= 1 - smooth(off / 8);
+    records.forEach((x, i) => {
+      const alpha = i ? 1 : 1 - smooth((off - 8) / 14);
+      if ((lift && !i) || !alpha) return;
+      ctx.save();
+      ctx.globalAlpha *= alpha;
+      record(x, turned[i] + i * 2);
+      ctx.restore();
+    });
+    const at = Math.min(119, Math.floor(place * 12));
     if (dj) {
-      const size = dj.width / film.width / film.across, wide = film.width * size, high = film.height * size;
-      ctx.drawImage(dj, n % film.across * wide, Math.floor(n / film.across) * high, wide, high, film.x, film.y, film.w, film.h);
+      const show = (sheet: Painting, n: number) => {
+        const size = sheet.width / film.width / film.across, wide = film.width * size, high = film.height * size;
+        ctx.drawImage(sheet, n % film.across * wide, Math.floor(n / film.across) * high, wide, high, film.x, film.y, film.w, film.h);
+      };
+      const faint = (alpha: number, sheet: Painting, n: number) => {
+        ctx.save();
+        ctx.globalAlpha *= alpha;
+        show(sheet, n);
+        ctx.restore();
+      };
+      if (off && pick) {
+        let n = 0;
+        while (n < picks.length - 1 && picks[n + 1] <= off) n++;
+        const between = n < picks.length - 1 ? (off - picks[n]) / (picks[n + 1] - picks[n]) : 0;
+        shown = [pick, n];
+        // He breathes while he stands there.
+        if (!quiet) {
+          ctx.translate(0, decks.high);
+          ctx.scale(1, 1 + .005 * smooth((off - 50) / 26) * Math.sin(performance.now() / 750));
+          ctx.translate(0, -decks.high);
+        }
+        show(pick, n);
+        // Where the pictures are far apart, he glides from one to the next.
+        if (between && picks[n + 1] - picks[n] > 1) faint(between, pick, n + 1);
+      } else {
+        const n = quiet ? 120 : lively ? at : 120 + (at >> 1);
+        shown = [dj, n];
+        show(dj, n);
+      }
+      if (melt > 0 && melted && !quiet) faint(smooth(melt), ...melted);
+      else melted = undefined;
     } else ctx.drawImage(stood!.host, film.x, film.y, film.w, film.h);
+    if (lift) lifted(records[0], turned[0], lift);
     ctx.restore();
   }
 
@@ -514,7 +626,8 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
 
   /** The lamps breathe with the bass, just enough to feel it. */
   function lamps(thump: number) {
-    const force = glow + .3 * thump;
+    const force = (glow + .3 * thump) * (1 - out);
+    if (force < .01) return;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const warm = ctx.createRadialGradient(883, 560, 20, 883, 600, 330);
@@ -714,6 +827,13 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
       tip[0] += rest * part * tips[0][n];
       tip[1] += rest * part * tips[1][n];
     }
+    if (out) {
+      // Less light from the hatch on her as well.
+      c.globalCompositeOperation = 'source-atop';
+      c.globalAlpha = 1;
+      c.fillStyle = `rgba(10, 6, 40, ${(dark ? .36 : .1) * out})`;
+      c.fillRect(room.x, room.y, room.width, room.height);
+    }
     return { canvas, tip };
   }
   /** The film has the swing and the arms. The knees give a little on every beat,
@@ -762,16 +882,24 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
 
   const arriving = () => !still() && performance.now() - Math.max(roughed, ...came) < 600;
   /** The whole party, standing at `x`, `y`. */
-  function draw(x: number, y: number, scale: number, music: Music, narrow: boolean, nearer: Nearer, lift = 0) {
+  function draw(x: number, y: number, scale: number, music: Music, narrow: boolean, nearer: Nearer, lift = 0, quiet = false) {
     if (stale) void prepare();
     if (!hut && !rough) return;
     const now = performance.now(), dt = Math.min(.05, (now - last) / 1000), { beat, thump } = music;
+    // Out over a second. On again faster, but not all at once.
+    if (still() || !here) {
+      out = quiet ? 1 : 0;
+      taken = quiet && pick ? top : 0;
+    }
+    else out = Math.max(0, Math.min(1, out + dt / (quiet ? 1.1 : -1.25)));
+    dimming = out !== (quiet ? 1 : 0) || (quiet ? !!pick && taken < top : taken > 0);
     last = now;
+    here = true;
     if (arriving()) groove = 0;
     groove += ((beat === null ? 0 : 1) - groove) * (1 - Math.exp(-dt * 5));
     vigor += (music.energy - vigor) * (1 - Math.exp(-dt * 1.6));
     if (!still()) {
-      follow(dt, beat);
+      follow(dt, beat, quiet);
       keep(dt, beat);
       follows(dt, beat);
     }
@@ -788,6 +916,11 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     ctx.globalAlpha = seen(came[0]);
     if (hut) ctx.drawImage(hut, 0, 0);
     ctx.globalAlpha = 1;
+    if (hut && out) {
+      // They come on from him and outwards, and go out together.
+      const on = 1 - out;
+      blackout.draw(hut, hour, quiet ? smooth(out) : smooth(out * 1.5), i => quiet ? 0 : smooth((on - Math.abs(i - 3.6) * .16) * 6));
+    }
     if (hut) lamps(still() ? 0 : thump);
     ctx.globalAlpha = seen(Math.max(came[1], came[2]));
     if (table && (dj || stood)) host(narrow, lift);
@@ -802,7 +935,7 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     ctx.globalCompositeOperation = dark ? 'source-over' : 'soft-light';
     ctx.translate(115, -10);
     ctx.scale(1, .3);
-    const spill = ctx.createRadialGradient(0, 0, 30, 0, 0, 430), force = dark ? .42 + .1 * thump : .5 + .15 * thump;
+    const spill = ctx.createRadialGradient(0, 0, 30, 0, 0, 430), force = (dark ? .42 + .1 * thump : .5 + .15 * thump) * (1 - .7 * out);
     for (const [at, alpha] of [[0, 1], [.35, .66], [.7, .2], [1, 0]]) spill.addColorStop(at, `rgba(${dark ? '236, 150, 84' : '255, 140, 40'}, ${force * alpha})`);
     ctx.fillStyle = spill;
     ctx.fillRect(-430, 0, 860, 430);
@@ -827,9 +960,11 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     get ready() { return before || (!!hut && !!table && !!(dj || stood)); },
     /** The paintings came, but not enough of them for anyone to play. */
     get closed() { return settled && !(hut && table && (dj || stood)); },
+    /** The hut is out of the picture. */
+    leave() { here = false; },
     get stands() { return !!(hut || rough); },
     /** The hut as it is painted right now. */
     get painting() { return hut; },
-    get arriving() { return arriving(); },
+    get arriving() { return arriving() || dimming; },
   };
 }

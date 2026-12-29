@@ -14,7 +14,7 @@ import { createShow, shot } from './show';
 import { createLate } from './late';
 import { flying } from './lull';
 import edge from '../data/crest.json';
-import { away, createFreerider, followed } from './freerider';
+import { away, createFreerider, followed, linger, progress } from './freerider';
 import { createTyping } from './typing';
 import type { Painting } from './warp';
 import { createWind } from './wind';
@@ -34,7 +34,7 @@ const runOut = 2.4;
 // We stay by the mountain until the freerider has come down it.
 // He takes his time: every picture of him gets this much more scroll.
 const easy = 1.4;
-const watch = .92 + away * (easy - 1);
+const watch = .92 + away * (easy - 1) + linger;
 // He sets off when the powder in the air has thinned out.
 const wait = .25;
 // Out of the picture this many flights after touchdown, behind the powder.
@@ -314,12 +314,11 @@ export async function start() {
     if (!breath || !atDesk) return;
     drop.hit(force);
     swing += .3 * force;
-  });
+  }, () => tv.begin());
   const typing = createTyping(ctx), wind = createWind();
   const afterski = createAfterski(ctx, request, () => reduce.matches);
   const rave = createRave(ctx, () => reduce.matches);
   const party = controls.querySelector<HTMLButtonElement>('.play-dj')!;
-  const hint = controls.querySelector<HTMLElement>('.sound-hint')!;
   let atDesk = false, atHut = false;
   let first: ReturnType<typeof createRider>;
   let second: ReturnType<typeof createBackflip> | undefined;
@@ -384,7 +383,7 @@ export async function start() {
     typing.relight(sheet => light.on(sheet, 'fingers'));
     box.relight(part => light.on(part, 'box'), light.snow('#fff8ec'), light.hour === 'night' ? '#a99a9c' : '#f7e2bf');
     // The same light again, with sharper paintings, is nothing new to these two.
-    if (lit !== light.hour) afterski.relight(light.on, light.snow('#fff6e6'), light.hour !== 'day', light.snow('#5f73cc'), atHut);
+    if (lit !== light.hour) afterski.relight(light.on, light.snow('#fff6e6'), light.hour, light.snow('#5f73cc'), atHut);
     // Both riders are cut from the paintings, so they have to be cut again.
     first = createRider(ctx, skier, lining => light.on(lining, 'figure'));
     second = undefined;
@@ -403,7 +402,11 @@ export async function start() {
   turn.ariaLabel = turn.dataset[following()]!;
   // It takes a graphics card, so without one there is nothing to turn.
   let turns = light.able();
-  function turnTo(hour: Hour) {
+  // The old picture lies over the new one meanwhile. With the DJ on the move under it, it
+  // must be short, or there are two of him.
+  let brisk = false;
+  function turnTo(hour: Hour, soon = false) {
+    brisk = soon;
     if (!reduce.matches) {
       earlier.width = canvas.width;
       earlier.height = canvas.height;
@@ -418,7 +421,8 @@ export async function start() {
   }
   turn.addEventListener('click', () => turnTo(following()));
 
-  // The hut fills the whole screen, for a television. The record player is the way in.
+  // The hut fills the whole screen, for a television. The record player is the way in,
+  // and so is asking the DJ to play.
   let raised = 0, lifting = false, daylight = false;
   const tv = createShow({
     request, box,
@@ -426,11 +430,11 @@ export async function start() {
       if (!tv.only) scrollTo({ top: length, behavior: 'instant' });
       // The lasers need the dark, so it is evening for as long as it lasts.
       daylight = turns && light.hour === 'day';
-      if (daylight) turnTo('evening');
+      if (daylight) turnTo('evening', true);
     },
     leave() {
       scrollTo({ top: length, behavior: 'instant' });
-      if (daylight) turnTo('day');
+      if (daylight) turnTo('day', true);
       daylight = false;
     },
   });
@@ -803,11 +807,9 @@ export async function start() {
     woods(w * .5 - dx * 4, under, back);
     rave.trees(w * .5 - dx * 4 - back * .52, under - back * .97 / 3, back);
     const nearer = depth / (depth - .5);
-    afterski.draw(hutX, hutY, unit, box, portrait, { scale: nearer, down: h * (portrait ? .155 : .2) / full * (nearer - 1), middle: portrait ? 115 : 60 }, raised);
+    afterski.draw(hutX, hutY, unit, box, portrait, { scale: nearer, down: h * (portrait ? .155 : .2) / full * (nearer - 1), middle: portrait ? 115 : 60 }, raised, box.quiet);
     rave.rim(afterski.painting);
     party.style.transform = `translate(${hutX + target.x * unit}px,${hutY + target.y * unit}px) translate(-50%, -50%)`;
-    // On the wall under the counter, in front of him.
-    hint.style.transform = `translate(${hutX + target.x * unit}px,${hutY - 122 * unit}px) translate(-50%, -50%)`;
     party.style.width = Math.max(44, target.width * unit) + 'px';
     party.style.height = Math.max(44, target.height * unit) + 'px';
     if (!tv.on) {
@@ -848,7 +850,7 @@ export async function start() {
       : clamp((scrolled - touchDown) / runOut);
     const trip = still ? (p < .69 ? 0 : 1) : clamp((scrolled - touchDown - runOut - watch) / (length / openingHeight - touchDown - runOut - watch));
     const out = scrolled - touchDown - exit * runOut - wait;
-    outing = still ? 0 : out < 0 ? out : out < away * easy ? out / easy : out - away * (easy - 1);
+    outing = still ? 0 : out < 0 ? out : out < away * easy + linger ? progress(out, easy) : out - away * (easy - 1) - linger;
     close = ease(-.1, .7, outing) * (1 - ease(away - .3, away + .75, outing));
     // The rise sinks further as he runs down behind it, and the hut comes into sight.
     dip = (portrait ? .22 : .3) * ease(-.1, .7, outing) + (portrait ? .2 : .22) * ease(1.35, 2.05, outing);
@@ -859,6 +861,7 @@ export async function start() {
       face.load();
     }
     atHut = trip > .1;
+    if (!atHut) afterski.leave();
     // Not for those who stay at the desk, and in good time for the rest.
     if (still ? p > .3 : scrolled > 1.2) afterski.load();
     chairShown = signed = false;
@@ -1062,7 +1065,7 @@ export async function start() {
       Math.abs(mouseX - dx) + Math.abs(mouseY - dy) > .005;
     if (Math.abs(goal - position) <= .0001) position = goal;
     // Scrolling away from the picture that is fading out hurries it along.
-    if (fading) fading = Math.max(0, fading - Math.min(50, elapsed) / (position === before ? 1500 : 250));
+    if (fading) fading = Math.max(0, fading - Math.min(50, elapsed) / (position !== before ? 250 : brisk ? 350 : 1500));
     paint(position);
     const seated = atDesk && !film.open;
     if (moving || fading || (atHut && afterski.arriving) || (outing > 0 && (freerider.arriving || face.arriving)) || ((seated || atHut) && box.moving)) request();
@@ -1084,7 +1087,7 @@ export async function start() {
     h = canvas.clientHeight;
     const before = length;
     // The show on its own has nothing to scroll, but is as far down the page.
-    length = tv.only ? 14.37 * stage.clientHeight : Math.max(1, main.offsetHeight - controls.clientHeight);
+    length = tv.only ? 15.71 * stage.clientHeight : Math.max(1, main.offsetHeight - controls.clientHeight);
     const turned = w !== wide || Math.abs(length - before) > 2;
     wide = w;
     // The page is as many windows long. In another window, or a phone on its

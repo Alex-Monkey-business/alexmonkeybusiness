@@ -58,10 +58,9 @@ void main() {
   color = body + look(two, q) * (1. - body.a);
 }`;
 
-export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void, still: () => boolean, dropped: (force: number) => void) {
+export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void, still: () => boolean, dropped: (force: number) => void, asked: () => void) {
   const play = document.querySelector<HTMLButtonElement>('.play-box')!;
   const party = document.querySelector<HTMLButtonElement>('.play-dj')!;
-  const hint = document.querySelector<HTMLElement>('.sound-hint')!;
   const hush = document.querySelector<HTMLButtonElement>('.stop-music')!;
   const page = document.querySelector<HTMLElement>('main')!;
   const audio = new Audio();
@@ -193,14 +192,17 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
   function touched(event: Event) {
     if (event instanceof KeyboardEvent && (busy.test(event.key) || event.metaKey || event.ctrlKey || event.altKey)) return;
     if (event.target instanceof Element && event.target.closest('a, button, input, dialog')) return;
-    start();
+    // A tap by the dark hut is asking for the show. Any old key is not.
+    if (event instanceof KeyboardEvent) start();
+    else asked();
   }
-  /** The words by the DJ. Once you have stopped him they say how to start him
-      again, but then only he and they will do, not a tap anywhere. */
+  /** The hut is dark until somebody starts him. Once you have stopped him only he and
+      his decks will do, not a tap anywhere. */
   function tell() {
-    hint.classList.toggle('on', there && audio.paused && (waiting || declined));
+    inviting = there && audio.paused && (waiting || declined);
+    request();
   }
-  let waiting = false;
+  let waiting = false, inviting = false;
   function wait(on: boolean) {
     waiting = on;
     tell();
@@ -246,12 +248,10 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
   });
   // The same tape, from either end of the page.
   for (const button of [play, party]) button.addEventListener('click', () => {
-    if (audio.paused || audio.error || leaving) start();
-    else stop();
-  });
-  hint.addEventListener('click', event => {
-    event.stopPropagation();
-    start();
+    if (!audio.paused && !audio.error && !leaving) stop();
+    // By the hut the picture fills the screen as well. The box only plays.
+    else if (button === party) asked();
+    else start();
   });
   hush.addEventListener('click', () => {
     stop();
@@ -526,6 +526,12 @@ export function createBoombox(ctx: CanvasRenderingContext2D, request: () => void
     get beat() { return playing && !still() ? clock * bpm / 60 : null; },
     /** Whether there is sound, even for someone who wants the picture still. */
     get on() { return playing; },
+    /** Whether the hut is dark: nobody plays, and nobody will before there is a tap. On the
+        way there it only is if the browser would say no to the song. */
+    get quiet() {
+      if (!audio.paused && !audio.error) return false;
+      return there ? inviting : declined || navigator.userActivation?.hasBeenActive === false;
+    },
     /** The bass right now, and how much has been going on lately. */
     get thump() { return still() ? 0 : thump; },
     get energy() { return energy; },

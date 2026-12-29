@@ -3,7 +3,6 @@ interface Props { english: boolean }
 const { english } = Astro.props;
 ---
 <button type="button" class="play-dj" aria-pressed="false" aria-label={english ? 'The DJ in the hut: play music' : 'DJ-en i hytta: spill musikk'}></button>
-<span class="sound-hint" aria-hidden="true">{english ? 'Tap for music' : 'Trykk for musikk'}</span>
 
 <style>
   button {
@@ -19,24 +18,3 @@ const { english } = Astro.props;
     -webkit-tap-highlight-color: transparent;
   }
   button:focus-visible { outline: 3px solid #ff631b; outline-offset: 2px; box-shadow: 0 0 0 8px #0a1440; }
-  .sound-hint {
-    position: absolute;
-    top: 0;
-    left: 0;
-    padding: 14px 20px;
-    color: #ffe9c8;
-    cursor: pointer;
-    touch-action: manipulation;
-    -webkit-tap-highlight-color: transparent;
-    font-size: clamp(15px, 1.25vw, 21px);
-    font-weight: 750;
-    font-style: italic;
-    word-spacing: .14em;
-    white-space: nowrap;
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    transition: opacity .4s ease, visibility .4s;
-  }
-  .sound-hint.on { opacity: 1; visibility: visible; pointer-events: auto; }
-</style>

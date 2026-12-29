@@ -23,6 +23,10 @@ export function createShow({ request, box, enter, leave }: Stage) {
   // Not on an iPhone, which has it only for films. There it fills the window.
   const fill = () => page.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
 
+  // Around the camera at the top of a phone too. Only here: the page itself has words
+  // up there, and keeps clear of it.
+  const view = document.querySelector<HTMLMetaElement>('meta[name=viewport]')!, inside = view.content;
+
   // Nobody touches a television, so it must be told to stay awake.
   let lock: WakeLockSentinel | undefined;
   async function wake() {
@@ -46,6 +50,7 @@ export function createShow({ request, box, enter, leave }: Stage) {
 
   function set(next: boolean) {
     on = next;
+    view.content = on ? `${inside}, viewport-fit=cover` : inside;
     main.classList.toggle('show', on);
     page.classList.toggle('held', on);
     if (!only) button.ariaLabel = (on ? close : open)!;
@@ -61,6 +66,7 @@ export function createShow({ request, box, enter, leave }: Stage) {
     request();
   }
   function begin() {
+    if (on) return;
     // Before anything that takes time, while the press still counts as one.
     void fill();
     box.start();
@@ -101,7 +107,7 @@ export function createShow({ request, box, enter, leave }: Stage) {
   }
 
   return {
-    button, only,
+    button, only, begin,
     get on() { return on; },
     /** 0 on the page, 1 when it fills the screen. */
     get near() { return near * near * (3 - 2 * near); },

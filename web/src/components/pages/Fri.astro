@@ -132,7 +132,7 @@ const card = new URL('/brand/social-card-fri.jpg?v=2', Astro.site).href;
   main { position: relative; }
   /* Only the controls follow the browser bars. The scroll distance and
      the backing surface stay constant while the visible height changes. */
-  main:is(.loading, .ready) { height: calc(1437svh + 100dvh); }
+  main:is(.loading, .ready) { height: calc(1571svh + 100dvh); }
   #inn { position: absolute; top: 201svh; }
   .stage, .controls {
     position: fixed;
@@ -219,10 +219,7 @@ const card = new URL('/brand/social-card-fri.jpg?v=2', Astro.site).href;
   }
   main:not(.ready) :is(.cue, canvas, .back) { display: none; }
   /* Only the painting is left. */
-  main.show .controls > :global(*:not(.to-show, .sound-hint)) { visibility: hidden !important; }
-  /* Read from the sofa. */
-  main[data-show] :global(.sound-hint) { font-size: clamp(16px, 2vw, 44px); }
-  main.show :global(.sound-hint) { pointer-events: none; }
+  main.show .controls > :global(*:not(.to-show)) { visibility: hidden !important; }
   :global(html.held) { overflow: hidden; }
   /* Older televisions know only the plain units. */
   main[data-show]:is(.loading, .ready) { height: 100vh; }
