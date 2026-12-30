@@ -51,7 +51,8 @@ export function createPuppet() {
     ready = true;
     held = undefined;
     places.clear();
-    gl = canvas.getContext('webgl2', { depth: false });
+    // Where it would be slow, the painting cut in two does better.
+    gl = canvas.getContext('webgl2', { antialias: false, depth: false, failIfMajorPerformanceCaveat: true });
     if (!gl) return;
     program = gl.createProgram()!;
     for (const [kind, code] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {

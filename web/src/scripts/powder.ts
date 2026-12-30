@@ -74,6 +74,10 @@ export function cloudlet(i: number) {
   c.globalCompositeOperation = 'multiply';
   c.fillStyle = tint;
   c.fillRect(0, 0, canvas.width, canvas.width);
+  // The clouds are mixed for the sun. Without it the cream has to go blue again.
+  c.globalCompositeOperation = 'lighter';
+  c.fillStyle = '#000314';
+  c.fillRect(0, 0, canvas.width, canvas.width);
   c.globalCompositeOperation = 'destination-in';
   c.drawImage(cloud, 0, 0);
   return tinted[i] = canvas;

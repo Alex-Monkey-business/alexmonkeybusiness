@@ -184,7 +184,7 @@ export function createJumper(ctx: CanvasRenderingContext2D) {
     const leg = (p: Point) => follow(p, bones, bonesAt);
 
     // Room for him however he stands.
-    const box = { x: -160, y: -260, width: 1860, height: 1560 }, scale = Math.min(1, pixels);
+    const box = { x: -120, y: -170, width: 1720, height: 1330 }, scale = Math.min(1, pixels);
     const moved = (p: Point): Point => [p[0] - box.x, p[1] - box.y];
     const { canvas, w, h } = puppet.begin(box.width, box.height, scale, sheet.width, sheet.height);
     const poleFrom = (grip: Point, turned: number) => (x: number, y: number) => {
