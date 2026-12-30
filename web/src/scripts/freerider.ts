@@ -1,4 +1,5 @@
 import film from '../data/freerider.json';
+import { createDrift } from './drift';
 import { createLate } from './late';
 
 // Once the man from the desk has ridden away, one freerider comes over the
@@ -76,9 +77,21 @@ export function followed(out: number) {
 }
 
 export function createFreerider(ctx: CanvasRenderingContext2D, ready: () => void) {
-  const sheets = createLate(ctx, ready, 'freerider', 'rider', 3);
+  const unit = hero[0][3] / hero[0][7], drift = createDrift(wide, unit), ways = new Image();
+  /** Over to the graphics card before he comes, and not while he is on his way. */
+  const hand = () => { if (sheets.painting) drift.take(sheets.painting, ways); };
+  const sheets = createLate(ctx, () => { hand(); ready(); }, 'freerider', 'rider', 3);
+  const density = () => ctx.canvas.width / Math.max(1, ctx.canvas.clientWidth);
+  // A machine that can't keep up does better with the pictures as they are.
+  let slow = 0, drawn = 0, was = -1;
   return {
-    load: sheets.load,
+    load() {
+      if (!ways.src) {
+        ways.onload = hand;
+        ways.src = '/assets/fri/freerider-ways.webp?1';
+      }
+      sheets.load();
+    },
     relight: sheets.relight,
     get arriving() { return sheets.arriving; },
     /** `out` is how far he has come, in screens scrolled. The canvas must be in
@@ -122,8 +135,16 @@ export function createFreerider(ctx: CanvasRenderingContext2D, ready: () => void
       // What he threw up off the edge hangs there for a while.
       const thrown = n >= lip + 2 && (latest(wake, n) ?? wake[0]);
       if (thrown) place(thrown, 1 - (n - 56) / 14);
-      const now = latest(hero, n)!;
-      if (!on) place(now);
+      const now = latest(hero, n)!, own = hero.indexOf(now), next = hero[own + 1], time = performance.now();
+      if (out !== was && time - drawn < 250) slow = Math.max(0, slow + (time - drawn > 42 ? 1 : -1));
+      [drawn, was] = [time, out];
+      const share = next ? (n - now[0]) / (next[0] - now[0]) : 0;
+      // On the way to the next one, unless he is there already.
+      const moved = !on && slow < 12 && share > .02 && drift.take(sheet, ways) && drift.between(own, now, next, share, Math.min(1, scale * size * density() / unit));
+      if (moved) {
+        ctx.globalAlpha = seen;
+        ctx.drawImage(moved.canvas, 0, 0, moved.w, moved.h, moved.left, moved.top, moved.width, moved.height);
+      } else if (!on) place(now);
       else {
         // He goes on, and the snow he threw up stays where it is and thins out.
         const [, x, y, w, h, left, top, broad, high] = now, above = (snowEnds - top) / high;
