@@ -81,13 +81,49 @@ type Move = keyof typeof gestures;
 const posed = { dancers: 305, host: 250, low: 187 };
 // Now and then one of them does something more than sway: an arm floats up, or she
 // turns away and brushes her hair back. Every picture lies on the sheet as tightly as
-// it can, with its place in `gestures`. It takes two bars and begins and ends in the
-// sway. `turns` are the pictures where her hips turn, on the same beats as when she sways.
+// it can, with its place in `gestures`.
 const long = 8;
-const steps: Record<Move, number[][][]> = {
-  reach: [[[0, -2], [2, 15.5], [4, 29], [6, 42.5], [8, 58]], [[0, -2], [2, 14], [4, 28.5], [6, 42], [8, 58]]],
-  turn: [[[0, -2], [2, 15.5], [4, 30], [6, 44], [8, 58.5]], [[0, -2], [2, 16.5], [4, 31], [6, 45], [8, 58]]],
-};
+/** What she does, from one of the two films: which picture she has come to at which beat.
+    It begins and ends in the sway, and takes as many bars as there are. Where the pictures
+    go back and forth she stays in it for a while and moves there, always turning on the beat. */
+interface Phrase { move: Move; path: number[][] }
+const phrases: Record<string, Phrase>[] = [{
+  // The arm floats all the way up, and down again.
+  reach: { move: 'reach', path: [[0, -2], [2, 15.5], [4, 29], [6, 42.5], [8, 58]] },
+  // It stays up there, and she with it, her face to the sky.
+  high: { move: 'reach', path: [[0, -2], [2, 15.5], [4, 30], [6, 42], [8, 30], [10, 43], [12, 31], [14, 44], [16, 58]] },
+  // Only out to the side, where it rolls like a wave.
+  wave: { move: 'reach', path: [[0, 0], [1.5, 11], [3, 22], [4, 14], [5, 22.5], [6, 13], [8, 0]] },
+  // She turns away and brushes her hair back.
+  turn: { move: 'turn', path: [[0, -2], [2, 15.5], [4, 30], [6, 44], [8, 58.5]] },
+  // She dances a while with her back half turned before she does.
+  away: { move: 'turn', path: [[0, -2], [2, 14], [4, 21], [6, 12], [8, 20.5], [10, 13], [12, 30], [14, 44], [16, 58.5]] },
+  // Her hand stays in her hair.
+  hair: { move: 'turn', path: [[0, -2], [2, 15], [4, 31], [6, 42], [8, 32], [10, 43], [12, 34], [14, 46], [16, 58.5]] },
+}, {
+  // She turns her face to us, and away again.
+  look: { move: 'reach', path: [[0, -2], [2, 14], [4, 28.5], [6, 42], [8, 58]] },
+  // And stays with us for a bit.
+  gaze: { move: 'reach', path: [[0, -2], [2, 14], [4, 28], [6, 41], [8, 32], [10, 42], [12, 31], [14, 44], [16, 58]] },
+  // The arm comes loose and sweeps out over the snow.
+  sweep: { move: 'turn', path: [[0, -2], [2, 16.5], [4, 31], [6, 45], [8, 58]] },
+  // Out and in and out, low over her hip.
+  drift: { move: 'turn', path: [[0, -2], [2, 18], [4, 31], [6, 19], [8, 31], [10, 20], [12, 32], [14, 45], [16, 58]] },
+  // A small one: her hand down along her hip and back.
+  hip: { move: 'turn', path: [[0, 0], [2, 13], [3, 19], [4, 13], [5, 20], [6, 12], [8, 0]] },
+}];
+/** The picture at `beat` of a phrase. She slows down where she turns back, and otherwise
+    goes through it without a stop. */
+function along(path: number[][], beat: number) {
+  let i = 0;
+  while (i < path.length - 2 && path[i + 1][0] <= beat) i++;
+  const pace = (k: number) => k < 0 || k > path.length - 2 ? undefined : (path[k + 1][1] - path[k][1]) / (path[k + 1][0] - path[k][0]);
+  const through = (a?: number, b?: number) => a === undefined || b === undefined ? a ?? b! : a * b <= 0 ? 0 : 2 * a * b / (a + b);
+  const [t0, p0] = path[i], [t1, p1] = path[i + 1], span = t1 - t0, t = Math.max(0, Math.min(1, (beat - t0) / span));
+  const from = through(pace(i - 1), pace(i)) * span, to = through(pace(i), pace(i + 1)) * span;
+  return (2 * t ** 3 - 3 * t * t + 1) * p0 + (t ** 3 - 2 * t * t + t) * from + (3 * t * t - 2 * t ** 3) * p1 + (t ** 3 - t * t) * to;
+}
+const lasts = ({ path }: Phrase) => path[path.length - 1][0];
 /** The room they need, from the boots. */
 const room = { x: -114, y: -458, width: 290, height: 468 };
 
@@ -133,17 +169,28 @@ const counted = (beat: number) => counts.filter(from => from <= beat).pop() ?? 0
 
 /** How full the song is, two bars at a time. */
 const fullness = Array.from({ length: Math.ceil(song.bass.length / 30 * song.bpm / 60 / long) }, (_, k) => heavy(k * long, long));
-/** What dancer `i` does in these two bars. The song is built in fours of them, and
-    so is this. Most of the time they sway, and they take turns doing more. Only when
-    the bass comes back do they both. */
-function choose(i: number, k: number): Move | undefined {
-  const full = fullness[k] ?? 0, before = fullness[k - 1] ?? 1, place = k % 4;
-  if (k < 1 || k > fullness.length - 3) return;
-  if (before < .15 && full > .25) return i ? 'turn' : 'reach';
+/** What each of them does, eight bars at a time, two bars to a word. They take turns, and
+    it is a while before anything comes again. The longer ones run on into the next. */
+const routines = {
   // Only the voice and the synths: one long movement each.
-  if (full < .15) return i ? (place === 2 ? 'turn' : undefined) : (place === 0 ? 'reach' : undefined);
-  if (full < .4) return i ? (place === 3 ? 'reach' : undefined) : (place === 1 ? 'turn' : undefined);
-  return ([['', 'turn', '', 'reach'], ['reach', '', 'turn', '']][i][place] || undefined) as Move | undefined;
+  bare: [[['high', '', '', ''], ['', '', 'look', '']], [['', '', 'reach', ''], ['gaze', '', '', '']]],
+  half: [[['', 'turn', '', ''], ['', '', '', 'look']], [['', '', 'wave', ''], ['hip', '', '', '']], [['reach', '', '', ''], ['', '', 'drift', '']]],
+  full: [
+    [['', 'turn', '', 'wave'], ['look', '', 'sweep', '']],
+    [['high', '', '', 'turn'], ['', '', 'hip', '']],
+    [['', 'wave', 'away', ''], ['drift', '', '', 'look']],
+    [['reach', '', 'wave', ''], ['', 'hip', '', 'sweep']],
+    [['', 'hair', '', ''], ['', '', 'gaze', '']],
+  ],
+};
+/** What dancer `i` begins on in these two bars. The song is built in fours of them, and so
+    is this. When the bass comes back they both do something. */
+function choose(i: number, k: number): string {
+  const full = fullness[k] ?? 0, before = fullness[k - 1] ?? 1;
+  if (k < 1 || k > fullness.length - 3) return '';
+  if (before < .15 && full > .25) return i ? 'sweep' : 'reach';
+  const kind = routines[full < .15 ? 'bare' : full < .4 ? 'half' : 'full'];
+  return kind[Math.floor(k / 4) % kind.length][i][k % 4];
 }
 
 export function createAfterski(ctx: Pen, request: () => void, still: () => boolean) {
@@ -746,19 +793,20 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
   let danced = 0, slip = 0, heard: number | null = null, bar = 0;
   /** What each of them does besides swaying: which, since when, and how much of it
       is left if the song stopped. */
-  const doing: { move: Move; from: number; left: number }[][] = [[], []];
+  const doing: { phrase: Phrase; from: number; left: number }[][] = [[], []];
   function follows(dt: number, beat: number | null) {
     for (const [i, steps] of doing.entries()) {
       for (const step of steps) step.left = Math.max(0, Math.min(1, step.left + (beat === null ? -dt * 1.2 : 0)));
-      doing[i] = steps.filter(({ move, from, left }) => left && moves[move] && danced - from < long + .4);
+      doing[i] = steps.filter(({ phrase, from, left }) => left && moves[phrase.move] && danced - from < lasts(phrase) + .4);
     }
     const now = Math.floor(danced / long);
     if (now === bar) return;
     bar = now;
     if (beat === null || Math.abs(slip) > .3) return;
     for (const i of [0, 1]) {
-      const move = choose(i, now);
-      if (move && moves[move]) doing[i].push({ move, from: now * long, left: 1 });
+      // She finishes what she is doing first.
+      const phrase = phrases[i][choose(i, now)], busy = doing[i].some(({ phrase, from }) => now * long < from + lasts(phrase) - .5);
+      if (phrase && moves[phrase.move] && !busy) doing[i].push({ phrase, from: now * long, left: 1 });
     }
   }
   function keep(dt: number, beat: number | null) {
@@ -793,10 +841,10 @@ export function createAfterski(ctx: Pen, request: () => void, still: () => boole
     c.globalCompositeOperation = 'lighter';
     const tip = [0, 0];
     let rest = 1;
-    for (const { move, from, left } of still() ? [] : [...doing[i]].reverse()) {
-      const b = danced - from, { width, scale, cells, tips } = gestures[move], count = cells[i].length, painting = moves[move]!, z = painting.width / width;
-      const much = rest * left * smooth((b - .1) / .5) * (1 - smooth((b - long + .2) / .5));
-      const at = pose({ turns: steps[move][i], count, beats: long }, b), n = Math.floor(at);
+    for (const { phrase, from, left } of still() ? [] : [...doing[i]].reverse()) {
+      const { move } = phrase, b = danced - from, { width, scale, cells, tips } = gestures[move], count = cells[i].length, painting = moves[move]!, z = painting.width / width;
+      const much = rest * left * smooth((b - .1) / .5) * (1 - smooth((b - lasts(phrase) + .2) / .5));
+      const at = (along(phrase.path, b) + count) % count, n = Math.floor(at);
       if (!much) continue;
       rest -= much;
       for (const [m, part] of [[n, 1 - at + n], [(n + 1) % count, at - n]]) {

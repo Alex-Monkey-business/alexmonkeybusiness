@@ -49,9 +49,9 @@ function dust(seed: number) {
       // Specks thrown clear of the body, the way a dry brush leaves paint.
       const speck = random() < body * 1.25 ? 1 : 0;
       const lit = Math.max(0, Math.min(1, .66 + (here - lee) * 1.9 - (y / size - .5) * .5 + (random() - .5) * .2));
-      image.data[i] = 186 + 69 * lit;
-      image.data[i + 1] = 190 + 55 * lit;
-      image.data[i + 2] = 232 - 6 * lit;
+      image.data[i] = 194 + 61 * lit;
+      image.data[i + 1] = 191 + 51 * lit;
+      image.data[i + 2] = 228 - 15 * lit;
       image.data[i + 3] = 255 * body * (.5 + .5 * speck);
     }
   }
@@ -147,13 +147,13 @@ export function createPowder(ctx: CanvasRenderingContext2D) {
 
   /** The bow wave along the skis, from tip to tail. Travels with the rider,
       and banks up against his shins as deep as he has sunk. */
-  function wake(q: number, x: number, y: number, size: number, deep: number) {
+  function wake(q: number, x: number, y: number, size: number, deep: number, low = false) {
     const force = Math.min(1, q * 45);
     ctx.save();
     for (let i = 0; i < 34; i++) {
       const along = i / 33;
       const flutter = Math.sin(q * 95 + i * 2.4), roll = q * 40 + i;
-      const bank = 5 * deep * Math.exp(-(((along - .42) / .2) ** 2));
+      const bank = (low ? 3.4 : 5) * deep * Math.exp(-(((along - .42) / .2) ** 2));
       const lift = .03 - .05 * along * force + .012 * flutter - (i % 3 ? -.012 : .1) * bank;
       const d = size * (.13 + .15 * along + .035 * flutter + .07 * bank) * (.45 + .55 * force);
       ctx.globalAlpha = Math.min(1, force * (.72 + .2 * flutter + .3 * bank));
@@ -168,14 +168,14 @@ export function createPowder(ctx: CanvasRenderingContext2D) {
 
   /** Snow his shins plough up while he is deep in it. It climbs in front of
       his knees, breaks, and falls back along the skis. */
-  function spray(q: number, size: number, deep: number) {
+  function spray(q: number, size: number, deep: number, high = 1.2) {
     const force = smooth(deep / .2);
     if (!force) return;
     ctx.save();
     for (let i = 0; i < 28; i++) {
       const age = (q * 8 + i * .618) % 1, own = .65 + .35 * Math.sin(i * 5.3);
       const d = size * (.16 + .2 * age) * (.4 + .6 * force);
-      const x = size * (-.27 + .07 * Math.sin(i * 3.1) + (.1 + .42 * own) * age), y = -size * force * own * 1.2 * age * (1 - age) + size * .02;
+      const x = size * (-.27 + .07 * Math.sin(i * 3.1) + (.1 + .42 * own) * age), y = -size * force * own * high * age * (1 - age) + size * .02;
       ctx.globalAlpha = force * Math.min(1, age * 8) * Math.min(1, (1 - age) * 1.7);
       ctx.translate(x, y);
       ctx.rotate(i + age);
@@ -214,5 +214,33 @@ export function createPowder(ctx: CanvasRenderingContext2D) {
     }
     ctx.restore();
   }
-  return { burst, spray, veil, wake };
+  const loose = Array.from({ length: 230 }, (_, i) => ({ way: (i + random()) / 230, side: random() - .5, far: random(), own: random(), puff: i % 2 === 0 }));
+  /** What is left on his skis comes off them in the air: `from` and `to` are when, and `at`
+      where his skis were then, as it looks now. `blow` is the way it is swept, -1 or 1. */
+  function shed(u: number, from: number, to: number, size: number, blow: number, at: (born: number) => readonly [number, number]) {
+    if (u <= from || u > to + .4) return;
+    ctx.save();
+    ctx.fillStyle = tone('#fff3dd');
+    for (const [i, p] of loose.entries()) {
+      // Most of it at once, and then less and less.
+      const born = from + (to - from) * p.way ** 1.7, life = (.16 + .2 * p.own) * (p.puff ? 1.15 : 1), age = (u - born) / life;
+      if (age <= 0 || age >= 1) continue;
+      const [x, y] = at(born), thin = 1 - .55 * p.way, out = 1 - (1 - age) ** 2;
+      const px = x + size * (.1 * p.side + blow * (.1 + .24 * p.far) * out), py = y + size * (.05 * p.side - .03 * out + (p.puff ? .16 : .5) * age * age);
+      if (p.puff) {
+        // So many and so thin that they are one veil.
+        const d = size * (.07 + .34 * out) * (.6 + .7 * p.own);
+        ctx.globalAlpha = .34 * thin * Math.min(1, age * 5) * (1 - age) ** 1.5;
+        ctx.drawImage(cloudlet(i >> 1), px - d / 2, py - d * .4, d, d * .8);
+      } else {
+        const d = size * (.0014 + .0046 * p.own ** 4) * (1 - .3 * age);
+        ctx.globalAlpha = Math.min(1, age * 9, (1 - age) * 2.5);
+        ctx.beginPath();
+        ctx.ellipse(px, py, d * 1.3, d, i, 0, TAU);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+  return { burst, spray, veil, wake, shed };
 }

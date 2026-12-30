@@ -6,10 +6,10 @@ type Painting = HTMLCanvasElement | HTMLImageElement;
 // of the skis so the bindings stay rigid.
 const heel = 'M0 1024V830L519 722L532 716L524 695L506 660L477 632Q426 592 451 537Q468 507 472 469';
 const tips = 'L966 476L986 464L1005 451L1080 402L1172 331L1200 120H1536V1024Z';
-const legs = new Path2D(heel + 'Q482 415 531 390C555 339 624 333 667 322' +
+export const legs = new Path2D(heel + 'Q482 415 531 390C555 339 624 333 667 322' +
   'C722 309 803 279 829 344C895 301 981 352 976 441' + tips);
-const pole = new Path2D('M0 457H290L343 527L355 544L290 606V800H0Z');
-const jacket = new Path2D('M0 0H1536V1024H0Z');
+export const pole = new Path2D('M0 457H290L343 527L355 544L290 606V800H0Z');
+export const jacket = new Path2D('M0 0H1536V1024H0Z');
 // Cut a little inside the coat so the knees don't leave a second outline
 // behind. The overlap follows the webbing rather than the trouser contour.
 jacket.addPath(new Path2D(heel + 'Q481 390 593 337L658 322Q711 285 737 289' +
@@ -20,7 +20,9 @@ const kneeShadow = new Path2D('M477 470L651 323L825 317L837 363L775 483L485 563Z
 // The coat under the knees, from the deepest fold to the lit cloth.
 const shell = ['#a75c13', '#d8841a', '#673015', '#7e420b', '#ea9214', '#ffb320', '#8a430d', '#a95c0d'];
 
-export function createRider(ctx: CanvasRenderingContext2D, painting: Painting, coat: (lining: Painting) => Painting) {
+/** The inside of the jacket, that nobody sees before he straightens his legs. It belongs
+    at 430, 250 in the painting. */
+export function inside(painting: Painting) {
   // Paint the fabric hidden by the tucked knees once, in torso coordinates.
   // The hem stays with the jacket and the knees occlude it as they rise.
   const lining = document.createElement('canvas');
@@ -61,7 +63,11 @@ export function createRider(ctx: CanvasRenderingContext2D, painting: Painting, c
   }
   paper.putImageData(noise, 0, 0);
   cloth.drawImage(grain, 475, 285, 512, 180);
-  const under = coat(lining);
+  return lining;
+}
+
+export function createRider(ctx: CanvasRenderingContext2D, painting: Painting, coat: (lining: Painting) => Painting) {
+  const under = coat(inside(painting));
 
   const pivot = (x: number, y: number, angle: number) => {
     ctx.translate(x, y);

@@ -3,13 +3,14 @@ import { coffeeSteam } from './coffeeSteam';
 import { banner, createAir } from './air';
 import { createBoombox } from './boombox';
 import { createBackflip } from './backflip';
-import { createFlip, give, impact, land, move, sink } from './flip';
+import { createFlip, give, impact, land, move, round, sink } from './flip';
 import { createDrop } from './drop';
 import { createLight, type Hour, type Kind } from './light';
 import { createPowder, forget, prepare, sequence } from './powder';
 import { createRave } from './rave';
 import { board, createSignpost } from './signpost';
 import { createRider } from './rider';
+import { createJumper } from './jumper';
 import { createShow, shot } from './show';
 import { createLate } from './late';
 import { flying } from './lull';
@@ -321,6 +322,7 @@ export async function start() {
   const party = controls.querySelector<HTMLButtonElement>('.play-dj')!;
   let atDesk = false, atHut = false;
   let first: ReturnType<typeof createRider>;
+  const jumper = createJumper(ctx), former = new URLSearchParams(location.search).has('for');
   let second: ReturnType<typeof createBackflip> | undefined;
   // Cut and jointed, until the painted one is here.
   const flipper = createFlip(ctx, request, () => second ??= createBackflip(ctx, plain[6], plain[1], light.dusk));
@@ -386,6 +388,7 @@ export async function start() {
     if (lit !== light.hour) afterski.relight(light.on, light.snow('#fff6e6'), light.hour, light.snow('#5f73cc'), atHut);
     // Both riders are cut from the paintings, so they have to be cut again.
     first = createRider(ctx, skier, lining => light.on(lining, 'figure'));
+    jumper.cut(skier, lining => light.on(lining, 'figure'));
     second = undefined;
     if (lit !== light.hour) {
       flipper.relight(light.on);
@@ -443,24 +446,60 @@ export async function start() {
   tv.button.addEventListener('focus', () => { lifting = tv.button.matches(':focus-visible'); request(); });
   tv.button.addEventListener('blur', () => { lifting = false; request(); });
 
+  /** How the ground has moved in the picture since the camera set off, at `t` of the run. */
+  const passed = (t: number): [number, number] => {
+    const { pan, up } = camera(t, 0);
+    return [-pan * w * 1.2, (ease(.55, .8, t) * .46 + up * 1.2) * h];
+  };
+  /** A shadow on the snow, with no edge to it. */
+  function shade(x: number, y: number, wide: number, high: number, turn: number, alpha: number) {
+    if (alpha <= 0) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x, y);
+    ctx.rotate(turn);
+    ctx.scale(wide, high);
+    const soft = ctx.createRadialGradient(0, 0, 0, 0, 0, 1), [r, g, b] = light.hour === 'day' ? [92, 108, 200] : light.hour === 'evening' ? [70, 62, 150] : [14, 24, 96];
+    for (const [at, much] of [[0, 1], [.35, .82], [.65, .36], [.85, .08], [1, 0]]) soft.addColorStop(at, `rgba(${r}, ${g}, ${b}, ${much})`);
+    ctx.fillStyle = soft;
+    ctx.fillRect(-1, -1, 2, 2);
+    ctx.restore();
+  }
+
+  /** The first jump, seen from the side of the piste: where he is, how large, and how far he
+      leans. One constant speed and a gravity arc through the same depth, so he comes
+      nearer without an exit kick. */
+  function arc(u: number) {
+    const depth = 1 - .62 * u, travel = .38 * u / depth, span = Math.min(w, h) * .52;
+    const tuck = ease(.1, .48, u), release = ease(.56, .88, u);
+    return { x: mix(-.64 * span, w + .7 * span / .38, travel), y: h * (mix(.8, .88, travel) - 1.16 * u * (1 - u) / depth),
+      scale: span / (1536 * depth), lean: -.075 + .135 * tuck + .05 * release, tuck, release };
+  }
+  const flown = (t: number) => (t - .24) / (secondJump - .24);
+  /** His shadow runs along on the snow far below him, behind the trees. */
+  function below(t: number) {
+    const u = flown(t);
+    if (former || u <= 0 || u >= 1) return;
+    const { x, scale } = arc(u), wide = scale * 1536;
+    shade(x + wide * .16, h * (.8 + .1 * u) + passed(t)[1], wide * .4, wide * .034, -.04, .5 * ease(.1, .3, u));
+  }
   function jump(u: number) {
-    // Project one constant-speed pass and a gravity arc through the same
-    // depth. The skier accelerates towards the camera without an exit kick.
-    const depth = 1 - .62 * u;
-    const travel = .38 * u / depth;
-    const span = Math.min(w, h) * .52;
-    const x = mix(-.64 * span, w + .7 * span / .38, travel);
-    const y = h * (mix(.8, .88, travel) - 1.16 * u * (1 - u) / depth);
-    const scale = span / (1536 * depth);
-    const tuck = ease(.1, .48, u);
-    const release = ease(.56, .88, u);
+    const { x, y, scale, lean, tuck, release } = arc(u);
+    if (!former) {
+      const t = .24 + u * (secondJump - .24), now = passed(t);
+      powder.shed(u, .02, .62, scale * 1536, -1, born => {
+        const then = arc(born), before = passed(.24 + born * (secondJump - .24)), [tx, ty] = jumper.tails(born);
+        return [then.x + (tx - 768) * then.scale + now[0] - before[0], then.y + (ty - 512) * then.scale + now[1] - before[1]];
+      });
+    }
     const pitch = .37 * (1 - tuck) + .55 * release;
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(scale, scale);
     ctx.translate(-768, -512);
+    if (!former && jumper.draw(u, scale * canvas.width / w)) return ctx.restore();
     ctx.translate(768, 460);
-    ctx.rotate(-.075 + .135 * tuck + .05 * release);
+    ctx.rotate(lean);
     ctx.translate(-768, -460);
     // The pole swings behind the wrist with a slight delay.
     first(.27 - .26 * ease(.21, .58, u) - .33 * ease(.65, .98, u), pitch);
@@ -542,10 +581,27 @@ export async function start() {
     ctx.restore();
   }
 
+  /** His shadow on the slope, `left` of the flight before he meets it: wide and faint at first,
+      and gathered under his skis as they come down. */
+  function under(x: number, y: number, slope: number, left: number, alpha = 1) {
+    const size = reach(), high = clamp(left / .4), off = size * .34 * left / .4;
+    shade(x + off + size * .05, y + size * .035, size * (.62 + .12 * high), size * (.045 + .07 * high), -slope, alpha * .62 * (1 - high) ** .8);
+    shade(x + off + size * .12, y + size * .06, size * (.32 + .1 * high), size * (.085 + .06 * high), -slope, alpha * .4 * (1 - high));
+  }
   function flip(u: number) {
-    const size = reach(), x = pass(u);
-    shadow(x, floor(u), .5 - .1 * u, .3 * ease(.6, 1, u));
-    flipper.draw(u, move(u), x, height(u), size * mix(.88, 1, u));
+    const size = reach(), x = pass(u), pose = move(u), grown = size * mix(.88, 1, u);
+    if (former) shadow(x, floor(u), .5 - .1 * u, .3 * ease(.6, 1, u));
+    else {
+      pose.ski = round(u);
+      under(x, floor(u), trail(along(u))[2], 1 - u);
+      const at = (n: number) => secondJump + (1 - secondJump) * n, now = passed(at(u));
+      powder.shed(u, .01, .46, grown, 1, born => {
+        const before = passed(at(born)), turn = round(born) * Math.PI / 180, low = .34 * grown, back = .3 * grown;
+        return [pass(born) + Math.cos(turn) * back - Math.sin(turn) * low + now[0] - before[0],
+          height(born) + Math.sin(turn) * back + Math.cos(turn) * low + now[1] - before[1]];
+      });
+    }
+    flipper.draw(u, pose, x, height(u), grown);
   }
 
   // Two grooves pressed into the painted snow, in the colours of the tracks
@@ -601,9 +657,10 @@ export async function start() {
     powder.burst(q, false, w, h, line);
     if (q < exit) {
       const e = q * runOut / flight, size = reach() * (1 + .12 * e + 2 * e * e);
-      const [x, y, slope] = line(q), deep = sink(e);
+      const [x, y, slope] = line(q), deep = sink(e) * (former ? 1 : .74);
       const pose = land(e, slope * 180 / Math.PI);
-      if (e < .06) shadow(x, y, .4, .3 * (1 - e / .06));
+      if (!former) under(x, y, slope, 0, 1 - .5 * ease(0, .1, e));
+      else if (e < .06) shadow(x, y, .4, .3 * (1 - e / .06));
       ctx.save();
       ctx.save();
       // Whatever has sunk below the surface is out of sight.
@@ -618,8 +675,8 @@ export async function start() {
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(-slope);
-      powder.spray(q, size, deep);
-      powder.wake(q, 0, 0, size, deep);
+      powder.spray(q, size, former ? deep : deep / .74, former ? 1.2 : .66);
+      powder.wake(q, 0, 0, size, deep, !former);
       ctx.restore();
     }
     powder.burst(q, true, w, h, line);
@@ -719,6 +776,7 @@ export async function start() {
       ctx.translate(-view.right * w * 1.2, rise * .46 * h);
       snow(h * .69, span * (.11 * bend + .04), 1.35 + t * .2, margin + view.right * w * 1.3);
       ctx.restore();
+      below(t);
     }
     // Bring the snowbank into view as the camera settles.
     if (view.chase) {

@@ -28,6 +28,12 @@ const spring = [
   [0, -.34, -.26, .5, .5], [.2, .2, .34, .68, .62], [.42, -.16, -.3, .92, .72], [.56, .16, .26, .95, .78],
   [.74, -.16, -.24, .74, .64], [.89, .14, .08, .5, .48], [1, .1, .1, .42, .4],
 ];
+// How far round he is. Nothing turns him in the air but himself: he goes round faster while he
+// is folded up, and slower as he opens and looks for the snow.
+const turns = [[0, 45.5], [.083, 53], [.167, 67], [.25, 88], [.333, 117], [.417, 152], [.5, 191], [.583, 229], [.667, 262],
+  [.75, 289], [.833, 312], [.917, 333.5], [1, 354.3]];
+/** The slope of his skis at `u` of the flight, in degrees. */
+export const round = (u: number) => through(turns, Math.max(0, Math.min(1, u)))[0];
 /** Through every one of `points` without a stop. */
 function through(points: number[][], time: number) {
   let i = 0;
